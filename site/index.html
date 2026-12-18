@@ -841,5 +841,7 @@ function enter(c,url){if(going||!(url||c.url))return;going=true;hideCard();const
 if(from){map.setMaxZoom(18);map.setView(from.ll,17,{animate:false});setTimeout(()=>{map.flyTo([-5.095,-42.80],12.25,{duration:2.2});map.once('moveend',()=>map.setMaxZoom(16))},350)}
 addEventListener('pageshow',e=>{if(e.persisted){going=false;$('veil').classList.remove('on');map.setMaxZoom(16)}});
 </script>
+<div id="i3dSair" style="display:none;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99999;font:600 12px Figtree,system-ui,sans-serif;background:rgba(16,36,26,.72);color:#fff;border-radius:999px;padding:4px 6px 4px 12px;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)"><span style="opacity:.8">F11: sair/voltar da tela cheia</span><button type="button" style="font:inherit;border:0;border-radius:999px;background:#fff;color:#10241a;padding:3px 10px;cursor:pointer">✕ Fechar</button></div>
+<script>(()=>{if(location.port!=='8765')return;const b=document.getElementById('i3dSair');b.style.display='flex';b.querySelector('button').onclick=()=>{if(confirm('Fechar o Imóveis 3D?')){fetch('/__fechar').catch(()=>{});setTimeout(()=>window.close(),300)}}})()</script>
 </body>
 </html>

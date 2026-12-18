@@ -1,15 +1,46 @@
 ﻿# Imóveis 3D - servidor local (não precisa instalar nada, usa o que já vem no Windows)
-# Serve a pasta "site" em http://localhost:8765 e abre o navegador. Sem internet.
+# Serve a pasta "site" em http://localhost:8765 e abre numa janela própria do Chrome, em tela cheia. Sem internet.
 $ErrorActionPreference = 'Stop'
-$porta = 8765
-$url = "http://localhost:$porta/"
-$raiz = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
+$porta  = 8765
+$url    = "http://localhost:$porta/"
+$raiz   = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
+$perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: não mistura com o Chrome dela e guarda o que o site salva
 
-# já está rodando? então só abre o navegador
+# telinha "Abrindo…" enquanto o navegador sobe
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$tela = New-Object System.Windows.Forms.Form
+$tela.FormBorderStyle = 'None'; $tela.StartPosition = 'CenterScreen'; $tela.Size = New-Object System.Drawing.Size(420, 170)
+$tela.BackColor = [System.Drawing.Color]::FromArgb(14, 106, 64); $tela.TopMost = $true; $tela.ShowInTaskbar = $false
+$t1 = New-Object System.Windows.Forms.Label
+$t1.Text = 'Imóveis 3D · Teresina'; $t1.ForeColor = 'White'; $t1.Font = New-Object System.Drawing.Font('Segoe UI', 20, [System.Drawing.FontStyle]::Bold)
+$t1.AutoSize = $false; $t1.TextAlign = 'MiddleCenter'; $t1.SetBounds(0, 35, 420, 50)
+$t2 = New-Object System.Windows.Forms.Label
+$t2.Text = 'Abrindo…'; $t2.ForeColor = [System.Drawing.Color]::FromArgb(205, 235, 215); $t2.Font = New-Object System.Drawing.Font('Segoe UI', 12)
+$t2.AutoSize = $false; $t2.TextAlign = 'MiddleCenter'; $t2.SetBounds(0, 95, 420, 30)
+$tela.Controls.AddRange(@($t1, $t2)); $tela.Show(); [System.Windows.Forms.Application]::DoEvents()
+
+function Abrir-Janela {
+    $cands = @(
+        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+        "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
+    $nav = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($nav) {
+        Start-Process $nav -ArgumentList @("--app=$url", '--start-fullscreen', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
+    } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
+    # deixa a telinha uns segundos, até a janela aparecer
+    $fim = (Get-Date).AddSeconds(3)
+    while ((Get-Date) -lt $fim) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+    $tela.Close()
+}
+
+# já está rodando? então só abre a janela
 try {
     $t = New-Object System.Net.Sockets.TcpClient
     $t.Connect('127.0.0.1', $porta); $t.Close()
-    Start-Process $url; exit
+    Abrir-Janela; exit
 } catch {}
 
 $tipos = @{
@@ -23,12 +54,19 @@ $tipos = @{
 $l = New-Object System.Net.HttpListener
 $l.Prefixes.Add($url)
 $l.Start()
-Start-Process $url
+Abrir-Janela
 
 while ($l.IsListening) {
     $c = $l.GetContext()
     $res = $c.Response
     try {
+        # botão "Fechar" do site: fecha a janela do Imóveis 3D e desliga o servidor
+        if ($c.Request.Url.AbsolutePath -eq '/__fechar') {
+            $res.StatusCode = 204; $res.Close()
+            Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" |
+                Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            $l.Stop(); break
+        }
         $rel = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath).TrimStart('/') -replace '/', '\'
         $arq = [IO.Path]::GetFullPath((Join-Path $raiz $rel))
         if (-not $arq.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) { $res.StatusCode = 403; $res.Close(); continue }
