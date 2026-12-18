@@ -639,5 +639,11 @@ syncCfg();build();applyQ();setView('boneca');requestAnimationFrame(loop);
 
 }
 </script>
+<div id="i3dZ" style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:360px;height:14px;z-index:99998;display:none"></div>
+<div id="i3dSair" style="position:fixed;top:0;left:50%;transform:translate(-50%,-120%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:99999;display:none;font:600 13px Figtree,system-ui,sans-serif;background:rgba(16,36,26,.85);border-radius:0 0 14px 14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3)"><button type="button" style="font:inherit;border:0;border-radius:999px;background:#fff;color:#10241a;padding:5px 14px;cursor:pointer">✕ Fechar o Imóveis 3D</button></div>
+<script>(()=>{if(location.port!=='8765')return;const z=document.getElementById('i3dZ'),b=document.getElementById('i3dSair');let t;z.style.display=b.style.display='block';
+const abre=()=>{clearTimeout(t);b.style.transform='translate(-50%,0)'},fecha=()=>{t=setTimeout(()=>b.style.transform='translate(-50%,-120%)',500)};
+z.onmouseenter=abre;b.onmouseenter=abre;b.onmouseleave=fecha;z.onmouseleave=fecha;
+b.querySelector('button').onclick=()=>{if(confirm('Fechar o Imóveis 3D?')){fetch('/__fechar').catch(()=>{});setTimeout(()=>window.close(),300)}}})()</script>
 </body>
 </html>

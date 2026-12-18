@@ -27,7 +27,7 @@ function Abrir-Janela {
         "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
         "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
     $nav = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-    # modo quiosque = tela cheia de verdade (o --start-fullscreen não funciona em janela de app). Para fechar: Alt+F4
+    # modo quiosque = tela cheia de verdade (o --start-fullscreen não funciona em janela de app). Para fechar: Alt+F4 ou o botão que desce do topo
     if ($nav -like '*chrome.exe') {
         Start-Process $nav -ArgumentList @("--app=$url", '--kiosk', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
     } elseif ($nav) {
@@ -63,6 +63,13 @@ while ($l.IsListening) {
     $c = $l.GetContext()
     $res = $c.Response
     try {
+        # botão "Fechar" do site (aparece ao passar o mouse no topo): fecha a janela do Imóveis 3D e desliga o servidor
+        if ($c.Request.Url.AbsolutePath -eq '/__fechar') {
+            $res.StatusCode = 204; $res.Close()
+            Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" |
+                Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            $l.Stop(); break
+        }
         $rel = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath).TrimStart('/') -replace '/', '\'
         $arq = [IO.Path]::GetFullPath((Join-Path $raiz $rel))
         if (-not $arq.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) { $res.StatusCode = 403; $res.Close(); continue }
