@@ -24,7 +24,7 @@ try {
     Expand-Archive $zip -DestinationPath $tmp -Force
     $novoSite = Get-ChildItem $tmp -Directory | ForEach-Object { Join-Path $_.FullName 'site' } | Where-Object { Test-Path "$_\index.html" } | Select-Object -First 1
     if (-not $novoSite) { throw 'o pacote baixado não tem a pasta site' }
-    Get-ChildItem $novoSite -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+    Get-ChildItem (Split-Path $novoSite -Parent) -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
 
     # para o servidor (se estiver aberto) para liberar os arquivos
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*servidor.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
@@ -34,6 +34,10 @@ try {
     if (Test-Path $ant) { Remove-Item $ant -Recurse -Force }
     Move-Item $site $ant
     Copy-Item $novoSite -Destination $site -Recurse   # copiar (e não mover): o TEMP pode estar em outro disco
+    # o programa (abrir/atualizar) também vem atualizado; este script já está na memória, então pode ser trocado
+    $novoBase = Split-Path $novoSite -Parent
+    Copy-Item (Join-Path $novoBase 'programa\*') -Destination (Join-Path $base 'programa') -Recurse -Force
+    Get-ChildItem $novoBase -Filter '*.vbs' | Copy-Item -Destination $base -Force
     & $aviso "Atualizado da versão $atual para a $nova.`nA versão anterior ficou guardada na pasta site_anterior." 'Information'
     Start-Process 'wscript.exe' -ArgumentList ('"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"')
 } catch {
