@@ -12,7 +12,7 @@ $tela = New-Object System.Windows.Forms.Form
 $tela.FormBorderStyle = 'None'; $tela.StartPosition = 'CenterScreen'; $tela.Size = New-Object System.Drawing.Size(420, 170)
 $tela.BackColor = [System.Drawing.Color]::FromArgb(14, 106, 64); $tela.TopMost = $true; $tela.ShowInTaskbar = $false
 $t1 = New-Object System.Windows.Forms.Label
-$t1.Text = 'Imóveis 3D · Teresina'; $t1.ForeColor = 'White'; $t1.Font = New-Object System.Drawing.Font('Segoe UI', 20, [System.Drawing.FontStyle]::Bold)
+$t1.Text = 'Imóveis 3D'; $t1.ForeColor = 'White'; $t1.Font = New-Object System.Drawing.Font('Segoe UI', 20, [System.Drawing.FontStyle]::Bold)
 $t1.AutoSize = $false; $t1.TextAlign = 'MiddleCenter'; $t1.SetBounds(0, 35, 420, 50)
 $t2 = New-Object System.Windows.Forms.Label
 $t2.Text = 'Abrindo…'; $t2.ForeColor = [System.Drawing.Color]::FromArgb(205, 235, 215); $t2.Font = New-Object System.Drawing.Font('Segoe UI', 12)

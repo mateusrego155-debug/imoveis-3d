@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Imóveis 3D · Teresina</title>
+<title>Imóveis 3D</title>
 <link href="lib/figtree.css" rel="stylesheet">
 <style>
 
@@ -722,8 +722,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </style>
 </head>
 <body>
-<div id="map" aria-label="Mapa de Teresina com os condomínios"></div>
-<div class="top"><h1>Imóveis 3D · Teresina<small>Escolha a região e conheça o condomínio por dentro</small></h1>
+<div id="map" aria-label="Mapa com os condomínios"></div>
+<div class="top"><h1>Imóveis 3D<small>Escolha a região e conheça o condomínio por dentro</small></h1>
 </div>
 <div class="card" id="card"><button class="x" id="cardX" aria-label="Fechar">✕</button><div id="cardIn"></div></div>
 <div class="semloc" id="semloc"></div>
@@ -775,7 +775,7 @@ for(const [n,c] of RIOS){const near=c.filter(([la])=>la>-5.17&&la<-5.03);const p
     const W=[5,3.6,2.6];for(const r of[2,1,0])for(const [k,c] of CID.roads)if(k===r)L.polyline(c,{renderer:cv,color:k===0?'#eaa94a':'#f4c56a',weight:W[k],opacity:.95,interactive:false}).addTo(map);
     const lab=L.layerGroup();for(const [n,la,lo,a] of CID.labels)L.marker([la,lo],{icon:L.divIcon({className:'',html:`<div class="av" style="transform:translate(-50%,-50%) rotate(${a}deg)">${n}</div>`,iconSize:[0,0]}),interactive:false,keyboard:false}).addTo(lab);
     const zl=()=>map.getZoom()>=13?lab.addTo(map):lab.remove();map.on('zoomend',zl);zl();
-    L.marker([-5.0300,-42.8350],{icon:L.divIcon({className:'',html:'<div class="cityname">TERESINA</div>',iconSize:[0,0]}),interactive:false,keyboard:false}).addTo(map)}
+    }
   const z=()=>map.getZoom()>=15.5?minor.addTo(map):minor.remove();map.on('zoomend',z);z()}
 map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors');
 map.attributionControl.setPrefix(false);
