@@ -639,7 +639,5 @@ syncCfg();build();applyQ();setView('boneca');requestAnimationFrame(loop);
 
 }
 </script>
-<div id="i3dSair" style="display:none;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99999;font:600 12px Figtree,system-ui,sans-serif;background:rgba(16,36,26,.72);color:#fff;border-radius:999px;padding:4px 6px 4px 12px;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)"><span style="opacity:.8">F11: sair/voltar da tela cheia</span><button type="button" style="font:inherit;border:0;border-radius:999px;background:#fff;color:#10241a;padding:3px 10px;cursor:pointer">✕ Fechar</button></div>
-<script>(()=>{if(location.port!=='8765')return;const b=document.getElementById('i3dSair');b.style.display='flex';b.querySelector('button').onclick=()=>{if(confirm('Fechar o Imóveis 3D?')){fetch('/__fechar').catch(()=>{});setTimeout(()=>window.close(),300)}}})()</script>
 </body>
 </html>
