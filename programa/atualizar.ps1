@@ -41,15 +41,24 @@ $tit = Rotulo 'Imóveis 3D' 22 12 400 32 16 $true 'White' $VERDE
 $sub = Rotulo 'Atualização' 24 42 300 20 9 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE
 $xx  = Rotulo '✕' 446 10 24 24 11 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE
 $xx.Cursor = 'Hand'; $xx.Add_Click({ $f.Close() })
-$topo.Controls.AddRange(@($tit, $sub, $xx))
+$mn  = Rotulo '–' 418 8 24 26 13 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE   # minimizar
+$mn.Cursor = 'Hand'; $mn.Add_Click({ $f.WindowState = 'Minimized' })
+$topo.Controls.AddRange(@($tit, $sub, $mn, $xx))
+# arrastar a janela pelo cabeçalho verde
+$script:pega = $null
+foreach ($c in @($topo, $tit, $sub)) {
+    $c.Add_MouseDown({ if ($_.Button -eq 'Left') { $script:pega = [System.Windows.Forms.Cursor]::Position; $script:ori = $f.Location } })
+    $c.Add_MouseMove({ if ($script:pega) { $p = [System.Windows.Forms.Cursor]::Position; $f.Location = New-Object System.Drawing.Point(($script:ori.X + $p.X - $script:pega.X), ($script:ori.Y + $p.Y - $script:pega.Y)) } })
+    $c.Add_MouseUp({ $script:pega = $null })
+}
 
 $chk = Painel 22 88 34 34; $chk.Visible = $false        # ✓ verde (maior)
 $chk.Add_Paint({ $g = $_.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
-    $g.FillEllipse((New-Object System.Drawing.SolidBrush($VERDE2)), 1, 1, 31, 31)
+    $d = [Math]::Min($chk.Width, $chk.Height) - 3; $g.FillEllipse((New-Object System.Drawing.SolidBrush($VERDE2)), 1, 1, $d, $d)
     $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
-    $g.DrawString('✓', (New-Object System.Drawing.Font('Segoe UI Symbol', 15, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, 33, 34)), $sf) })
-$msg = Rotulo 'Procurando atualização…' 22 94 340 26 11.5 $true ([System.Drawing.Color]::FromArgb(16, 36, 26)) 'White'
-$pct = Rotulo '0%' 370 94 86 26 12 $true $VERDE2 'White'; $pct.TextAlign = 'TopRight'
+    $g.DrawString('✓', (New-Object System.Drawing.Font('Segoe UI Symbol', 15, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, ($d + 2), ($d + 3))), $sf) })
+$msg = Rotulo 'Procurando atualização…' 22 95 436 26 10.5 $true ([System.Drawing.Color]::FromArgb(16, 36, 26)) 'White'
+$pct = Rotulo '0%' 376 148 80 24 11 $true $VERDE2 'White'   # embaixo da barra, à direita: a frase usa a linha de cima inteira; $pct.TextAlign = 'TopRight'
 
 $script:vis = 0.0                                          # o que a barra mostra (desliza até o alvo)
 $trilho = Painel 24 132 432 10
@@ -58,13 +67,13 @@ $trilho.Add_Paint({ $g = $_.Graphics; $g.SmoothingMode = 'AntiAlias'
     $g.FillPath((New-Object System.Drawing.SolidBrush($CINZA)), (Caminho 0 0 ($w - 1) ($h - 1) 5))
     $c = ($w - 1) * $script:vis / 100
     if ($c -gt 0.5) { $g.FillPath((New-Object System.Drawing.SolidBrush($VERDE2)), (Caminho 0 0 ([Math]::Max($c, $h - 1)) ($h - 1) 5)) } })
-$det = Rotulo '' 22 150 440 32 8.5 $false ([System.Drawing.Color]::FromArgb(110, 125, 117)) 'White'
+$det = Rotulo '' 22 150 350 32 8.5 $false ([System.Drawing.Color]::FromArgb(110, 125, 117)) 'White'
 
-$ok = Painel 356 180 100 34; $ok.Visible = $false; $ok.Cursor = 'Hand'   # botão OK verde, texto no centro
+$ok = Painel 356 182 100 34; $ok.Visible = $false; $ok.Cursor = 'Hand'   # botão OK verde, texto no centro
 $ok.Add_Paint({ $g = $_.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
-    $g.FillPath((New-Object System.Drawing.SolidBrush($VERDE)), (Caminho 0 0 99 33 17))
+    $w = $ok.Width; $h = $ok.Height; $g.FillPath((New-Object System.Drawing.SolidBrush($VERDE)), (Caminho 0 0 ($w - 1) ($h - 1) (($h - 1) / 2)))
     $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
-    $g.DrawString('OK', (New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, 100, 34)), $sf) })
+    $g.DrawString('OK', (New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, $w, $h)), $sf) })
 $ok.Add_Click({ $f.Close() })
 $f.KeyPreview = $true
 $f.Add_KeyDown({ if ($ok.Visible -and ($_.KeyCode -eq 'Enter' -or $_.KeyCode -eq 'Escape')) { $f.Close() } })
@@ -76,10 +85,27 @@ $liso = $false
 try { $v = 2; $liso = ([Dwm]::DwmSetWindowAttribute($f.Handle, 33, [ref]$v, 4) -eq 0) } catch {}
 if (-not $liso) { $f.Region = New-Object System.Drawing.Region((Caminho 0 0 480 230 16)) }
 
+# frases que vão aparecendo (em ordem aleatória) no lugar do texto principal enquanto carrega
+$FRASES = @(
+    'Ajustando o que você esqueceu de ajustar.', 'Procurando aquele detalhe que ninguém vai notar.',
+    'Transformando ideias em problemas tridimensionais.', 'Alinhando os planetas... e os objetos.',
+    'Conferindo se está tudo no eixo.', 'Seu projeto está tomando forma. Tenha fé.',
+    'Calculando quantas horas você vai perder nisso.', 'Mais um arquivo salvo como "final_agora_vai_3".',
+    'Corrigindo erros que nem você sabia que existiam.', 'A geometria não mente. Você que modelou errado.',
+    'Polígonos em reunião...', 'Vértices trabalhando.', 'Quase lá... talvez.', 'Aguenta, máquina!', 'Magia em 3D.',
+    'Respire. Está carregando.', 'Um triângulo de cada vez.', 'Ligando os pixels.', 'Organizando a bagunça.',
+    'Fazendo o impossível parecer simples.')
+$script:fila = @(); $script:troca = [DateTime]::MinValue
+function Frase {
+    if ((Get-Date) -lt $script:troca) { return }
+    if ($script:fila.Count -eq 0) { $script:fila = @($FRASES | Get-Random -Count $FRASES.Count) }   # embaralha; não repete até passar por todas
+    $msg.Text = $script:fila[0]; $script:fila = @($script:fila | Select-Object -Skip 1); $script:troca = (Get-Date).AddSeconds(2.6)
+}
+
 # ---------- barra ----------
 function Mostrar($p) {
     $script:vis = [Math]::Max(0, [Math]::Min(100, $p)); $pct.Text = ('{0}%' -f [int][Math]::Floor($script:vis))
-    $trilho.Invalidate(); [System.Windows.Forms.Application]::DoEvents()
+    $trilho.Invalidate(); Frase; [System.Windows.Forms.Application]::DoEvents()
 }
 # um passo da barra deslizando em direção ao alvo
 function Passo($alvo) { if ($alvo -gt $script:vis) { Mostrar ([Math]::Min($alvo, $script:vis + ($alvo - $script:vis) * 0.18 + 0.05)) } else { [System.Windows.Forms.Application]::DoEvents() }; Start-Sleep -Milliseconds 30 }
@@ -87,7 +113,7 @@ function Ate($alvo) { while ($script:vis -lt $alvo - 0.01 -and $f.Visible) { Pas
 function Texto($m, $d) { if ($null -ne $m) { $msg.Text = $m }; if ($null -ne $d) { $det.Text = $d }; [System.Windows.Forms.Application]::DoEvents() }
 # fim: mostra o resultado e espera o OK (não abre o programa de novo)
 function Fim($texto, $detalhe, $deuCerto) {
-    if ($deuCerto) { Ate 100; $chk.Visible = $true; $msg.Left = 64 } else { $pct.Text = '' }
+    if ($deuCerto) { Ate 100; $chk.Visible = $true; $msg.Left = $chk.Right + 8 } else { $pct.Text = '' }
     Texto $texto $detalhe; $ok.Visible = $true; $f.Activate()
     while ($f.Visible) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     exit
@@ -121,19 +147,19 @@ try {
     $total = 0
     try { $rq = [System.Net.WebRequest]::Create($url); $rq.Method = 'HEAD'; $rs = $rq.GetResponse(); $total = $rs.ContentLength; $rs.Close() } catch {}
     if ($total -le 0) { $total = 13MB }
-    Texto 'Baixando a versão nova…' ''
+    Texto $null 'Baixando a versão nova…'
     $dl = New-Object System.Net.WebClient
     $dl.DownloadFileAsync([Uri]$url, $zip)
     while ($dl.IsBusy) {
         $b = 0; if (Test-Path $zip) { $b = (Get-Item $zip).Length }
-        Texto $null ('{0:N1} de {1:N1} MB' -f ($b / 1MB), ($total / 1MB))
+        Texto $null ('Baixando a versão nova: {0:N1} de {1:N1} MB' -f ($b / 1MB), ($total / 1MB))
         Passo (5 + 80 * [Math]::Min(1, $b / $total))
     }
     if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 100KB) { throw 'o download não terminou' }
     Ate 85
 
     # ---------- 3. abrir o pacote ----------
-    Texto 'Preparando os arquivos…' ''
+    Texto $null 'Preparando os arquivos…'
     Ate 88
     Expand-Archive $zip -DestinationPath $tmp -Force
     $novoSite = Get-ChildItem $tmp -Directory | ForEach-Object { Join-Path $_.FullName 'site' } | Where-Object { Test-Path "$_\index.html" } | Select-Object -First 1
@@ -144,7 +170,7 @@ try {
 
     # ---------- 4. trocar (a versão atual fica guardada em site_anterior) ----------
     # o servidor pode continuar aberto: ele lê os arquivos do disco a cada pedido
-    Texto 'Instalando…' ''
+    Texto $null 'Instalando…'
     $ant = Join-Path $base 'site_anterior'
     if (Test-Path $ant) { Remove-Item $ant -Recurse -Force }
     Move-Item $site $ant
