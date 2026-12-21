@@ -155,20 +155,33 @@ try {
     while ($dl.IsBusy) {
         $b = 0; if (Test-Path $zip) { $b = (Get-Item $zip).Length }
         Texto $null ('Baixando a versão nova: {0:N1} de {1:N1} MB' -f ($b / 1MB), ($total / 1MB))
-        Passo (5 + 80 * [Math]::Min(1, $b / $total))
+        Passo (5 + 65 * [Math]::Min(1, $b / $total))   # download: 5 a 70%
     }
     if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 100KB) { throw 'o download não terminou' }
-    Ate 85
+    Ate 70
 
     # ---------- 3. abrir o pacote ----------
+    # abre arquivo por arquivo para a barra andar de verdade (70 a 95%) e a janela não travar
     Texto $null 'Preparando os arquivos…'
-    Ate 88
-    Expand-Archive $zip -DestinationPath $tmp -Force
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $za = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $tot = [Math]::Max(1, ($za.Entries | Measure-Object Length -Sum).Sum); $feito = 0; $i = 0
+        foreach ($e in $za.Entries) {
+            if ($e.Name -eq '') { continue }
+            $dest = [IO.Path]::GetFullPath((Join-Path $tmp $e.FullName))
+            if (-not $dest.StartsWith($tmp, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
+            $feito += $e.Length; $i++
+            if ($i % 4 -eq 0) { Texto $null ('Preparando os arquivos: {0} de {1}' -f $i, $za.Entries.Count); Mostrar (70 + 25 * $feito / $tot) }
+        }
+    } finally { $za.Dispose() }
     $novoSite = Get-ChildItem $tmp -Directory | ForEach-Object { Join-Path $_.FullName 'site' } | Where-Object { Test-Path "$_\index.html" } | Select-Object -First 1
     if (-not $novoSite) { throw 'o pacote baixado não tem a pasta site' }
     $novoBase = Split-Path $novoSite -Parent
     Get-ChildItem $novoBase -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
-    Ate 93
+    Ate 95
 
     # ---------- 4. trocar (a versão atual fica guardada em site_anterior) ----------
     # o servidor pode continuar aberto: ele lê os arquivos do disco a cada pedido
