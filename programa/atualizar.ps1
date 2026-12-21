@@ -36,7 +36,7 @@ function Rotulo($txt, $x, $y, $w, $h, $tam, $neg, $cor, $fundo) {
 # janela sem moldura que ainda deixa minimizar e voltar pela barra de tarefas (o Windows tirava esse estilo de volta)
 $f = $null
 try {
-    Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'public class JanelaImoveis : System.Windows.Forms.Form { protected override System.Windows.Forms.CreateParams CreateParams { get { var c = base.CreateParams; c.Style |= 0x20000 | 0x80000; return c; } } }'
+    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'public class JanelaImoveis : System.Windows.Forms.Form { protected override System.Windows.Forms.CreateParams CreateParams { get { var c = base.CreateParams; c.Style |= 0x20000 | 0x80000; return c; } } }'
     $f = New-Object JanelaImoveis
 } catch { $f = New-Object System.Windows.Forms.Form }
 $f.Text = 'Imóveis 3D · Atualização'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'
