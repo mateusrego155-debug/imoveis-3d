@@ -129,6 +129,21 @@ function Resta($feito, $total, $desde) {
     if ($r -lt 60) { return "$r segundos restantes" }
     return ('{0} min e {1} s restantes' -f [Math]::Floor($r / 60), ($r % 60))
 }
+# baixa em pedaços de 64 KB, atualizando barra, MB e tempo restante a cada pedaço
+function Baixar($u, $dest, $antes, $total, $t0, $rot, $de, $ate) {
+    $rq = [System.Net.WebRequest]::Create($u); $rq.Timeout = 30000; $rs = $rq.GetResponse()
+    if ($total -le 0) { $total = [Math]::Max(1, $rs.ContentLength) }
+    $in = $rs.GetResponseStream(); $out = [IO.File]::Create($dest); $buf = New-Object byte[] 65536; $b = $antes; $ult = [DateTime]::MinValue
+    try {
+        while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+            $out.Write($buf, 0, $n); $b += $n
+            if (((Get-Date) - $ult).TotalMilliseconds -gt 80) { $ult = Get-Date
+                Texto $null ('{0}: {1:N1} de {2:N1} MB · {3}' -f $rot, ($b / 1MB), ($total / 1MB), (Resta $b $total $t0))
+                Mostrar ($de + ($ate - $de) * [Math]::Min(1, $b / $total)) }
+        }
+    } finally { $out.Close(); $in.Close(); $rs.Close() }
+    return $b
+}
 function Bonita($v) {   # 2026.12.18-18:50  ->  18/12/2026 às 18:50
     if ($v -match '^(\d{4})\.(\d{2})\.(\d{2})-(\d{2}):?(\d{2})$') { return "$($Matches[3])/$($Matches[2])/$($Matches[1]) às $($Matches[4]):$($Matches[5])" }
     return $v
@@ -160,22 +175,48 @@ if ($nova -eq $atual -or [string]::CompareOrdinal($nova, $atual) -lt 0) {
     Fim 'Já está atualizado' ("Versão de " + (Bonita $atual)) $true
 }
 
-# ---------- 2. download (a barra acompanha o download de verdade) ----------
+# ---------- 2. rápido: baixa só os arquivos que mudaram (pela lista do GitHub) ----------
 $tmp = Join-Path $env:TEMP ('imoveis3d_' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $tmp | Out-Null
 try {
-    $zip = Join-Path $tmp 'pacote.zip'; $url = "$raw/pacote.zip?t=$([DateTime]::Now.Ticks)"
-    $total = 0
-    try { $rq = [System.Net.WebRequest]::Create($url); $rq.Method = 'HEAD'; $rs = $rq.GetResponse(); $total = $rs.ContentLength; $rs.Close() } catch {}
-    if ($total -le 0) { $total = 13MB }
-    Texto $null 'Baixando a versão nova…'
-    $dl = New-Object System.Net.WebClient
-    $dl.DownloadFileAsync([Uri]$url, $zip); $t0 = Get-Date
-    while ($dl.IsBusy) {
-        $b = 0; if (Test-Path $zip) { $b = (Get-Item $zip).Length }
-        Texto $null ('Baixando a versão nova: {0:N1} de {1:N1} MB · {2}' -f ($b / 1MB), ($total / 1MB), (Resta $b $total $t0))
-        Passo (5 + 65 * [Math]::Min(1, $b / $total))   # download: 5 a 70%
+    Texto $null 'Vendo o que mudou…'
+    $man = (New-Object System.Net.WebClient).DownloadString("$raw/manifesto.txt?t=$([DateTime]::Now.Ticks)")
+    $lista = @(); $bytes = 0
+    foreach ($ln in ($man -split "`n")) {
+        $ln = $ln.Trim(); if (-not $ln) { continue }
+        $pp = $ln.Split(' ', 3); $tam = [long]$pp[1]; $loc = Join-Path $base ($pp[2] -replace '/', '\')
+        $igual = (Test-Path $loc -PathType Leaf) -and ((Get-Item $loc).Length -eq $tam) -and ((Get-FileHash $loc -Algorithm SHA256).Hash -eq $pp[0].ToUpper())
+        if (-not $igual) { $lista += , @($pp[0], $tam, $pp[2]); $bytes += $tam }
+        [System.Windows.Forms.Application]::DoEvents()
     }
+    # muita coisa mudou: o pacote inteiro (um arquivo só) sai mais rápido
+    if ($lista.Count -eq 0 -or $lista.Count -gt 40) { throw 'usar o pacote' }
+    $feito = 0; $t0 = Get-Date
+    foreach ($it in $lista) {
+        $dest = Join-Path $tmp ($it[2] -replace '/', '\'); New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+        $u = "$raw/" + (($it[2] -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/') + "?t=$([DateTime]::Now.Ticks)"
+        [void](Baixar $u $dest $feito ([Math]::Max($bytes, 1)) $t0 'Baixando o que mudou' 5 90)
+        if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $it[0].ToUpper()) { throw 'arquivo baixado diferente' }   # GitHub ainda com cópia velha
+        $feito += $it[1]
+    }
+    Ate 90; Texto $null 'Instalando…'
+    foreach ($it in $lista) {   # na ordem da lista: o versao.txt vai por último
+        $r = $it[2] -replace '/', '\'; $alvo = Join-Path $base $r
+        New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null
+        Copy-Item (Join-Path $tmp $r) $alvo -Force
+    }
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + ". Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
+} catch {
+    # qualquer problema: segue pelo pacote inteiro, como antes
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $tmp | Out-Null
+}
+
+# ---------- 2b. pacote inteiro (a barra acompanha o download de verdade) ----------
+try {
+    $zip = Join-Path $tmp 'pacote.zip'; $url = "$raw/pacote.zip?t=$([DateTime]::Now.Ticks)"
+    Texto $null 'Baixando a versão nova…'
+    [void](Baixar $url $zip 0 0 (Get-Date) 'Baixando a versão nova' 5 70)
     if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 100KB) { throw 'o download não terminou' }
     Ate 70
 
