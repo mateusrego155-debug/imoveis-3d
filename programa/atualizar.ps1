@@ -137,15 +137,25 @@ function Bonita($v) {   # 2026.12.18-18:50  ->  18/12/2026 às 18:50
 # ---------- 1. versão ----------
 $atual = if (Test-Path "$site\versao.txt") { (Get-Content "$site\versao.txt" -Raw).Trim() } else { '0' }
 Texto 'Verificando…' ("Versão instalada: " + (Bonita $atual))
-try { $nova = (New-Object System.Net.WebClient).DownloadString("$raw/versao.txt?t=$([DateTime]::Now.Ticks)").Trim() }
-catch { Fim 'Sem internet no momento' ("O Imóveis 3D continua funcionando com a versão de " + (Bonita $atual) + ".") $false }
+# consulta a versão sem travar a janela: a barra já vai andando enquanto espera a resposta
+$nova = $null; $t0 = Get-Date
+try {
+    $tarefa = (New-Object System.Net.WebClient).DownloadStringTaskAsync([Uri]"$raw/versao.txt?t=$([DateTime]::Now.Ticks)")
+    while (-not $tarefa.IsCompleted -and $f.Visible) {
+        $seg = ((Get-Date) - $t0).TotalSeconds; if ($seg -gt 25) { break }
+        Mostrar (60 * (1 - [Math]::Exp(-$seg / 0.8))); Start-Sleep -Milliseconds 25
+    }
+    if ($tarefa.IsCompleted -and -not $tarefa.IsFaulted) { $nova = $tarefa.Result.Trim() }
+} catch {}
+if (-not $nova) { Fim 'Sem internet no momento' ("O Imóveis 3D continua funcionando com a versão de " + (Bonita $atual) + ".") $false }
 
-if ($nova -eq $atual) {
-    # já atualizado: a barra desliza até 100% em uns 3 segundos
-    $t0 = Get-Date
+# igual ou mais antiga (cópia antiga em cache do GitHub): não troca, para nunca voltar versão
+if ($nova -eq $atual -or [string]::CompareOrdinal($nova, $atual) -lt 0) {
+    # já atualizado: termina a barra em menos de 1 segundo
+    $ini = $script:vis; $t0 = Get-Date
     while ($f.Visible) {
-        $t = ((Get-Date) - $t0).TotalSeconds / 3; if ($t -ge 1) { break }
-        Mostrar (100 * $t * $t * (3 - 2 * $t)); Start-Sleep -Milliseconds 25
+        $t = ((Get-Date) - $t0).TotalSeconds / 0.8; if ($t -ge 1) { break }
+        Mostrar ($ini + (100 - $ini) * (1 - (1 - $t) * (1 - $t))); Start-Sleep -Milliseconds 20
     }
     Fim 'Já está atualizado' ("Versão de " + (Bonita $atual)) $true
 }
