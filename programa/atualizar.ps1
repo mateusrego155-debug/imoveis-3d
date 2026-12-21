@@ -199,14 +199,15 @@ try {
         if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $it[0].ToUpper()) { throw 'arquivo baixado diferente' }   # GitHub ainda com cópia velha
         $feito += $it[1]
     }
-    Ate 90; Texto $null 'Instalando…'
+    Ate 90; $k = 0
     foreach ($it in $lista) {   # na ordem da lista: o versao.txt vai por último
         $r = $it[2] -replace '/', '\'; $alvo = Join-Path $base $r
         New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null
-        Copy-Item (Join-Path $tmp $r) $alvo -Force
+        Copy-Item (Join-Path $tmp $r) $alvo -Force; $k++
+        Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $lista.Count); Mostrar (90 + 9 * $k / $lista.Count)
     }
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-    Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + ". Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
+    Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + " (baixou só " + $lista.Count + " arquivo" + $(if ($lista.Count -gt 1) { 's' } else { '' }) + "). Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
 } catch {
     # qualquer problema: segue pelo pacote inteiro, como antes
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $tmp | Out-Null
@@ -248,15 +249,18 @@ try {
     Texto $null 'Instalando…'
     $ant = Join-Path $base 'site_anterior'
     if (Test-Path $ant) { Remove-Item $ant -Recurse -Force }
-    Move-Item $site $ant
-    Copy-Item $novoSite -Destination $site -Recurse   # copiar (e não mover): o TEMP pode estar em outro disco
-    # o programa (abrir/atualizar) também vem atualizado; este script já está na memória, então pode ser trocado
-    Copy-Item (Join-Path $novoBase 'programa\*') -Destination (Join-Path $base 'programa') -Recurse -Force
-    Get-ChildItem $novoBase -Filter '*.vbs' | Copy-Item -Destination $base -Force
-    Ate 98
-
-    Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + ". Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
+    Move-Item $site $ant; $script:trocou = $true
+    # copia arquivo por arquivo (site, programa e atalhos), com a barra andando de 95 a 99%
+    $arqs = @(Get-ChildItem $novoBase -Recurse -File); $k = 0
+    foreach ($a in $arqs) {
+        $alvo = Join-Path $base $a.FullName.Substring($novoBase.Length).TrimStart('\')
+        New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null; Copy-Item $a.FullName $alvo -Force; $k++
+        if ($k % 3 -eq 0) { Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $arqs.Count); Mostrar (95 + 4 * $k / $arqs.Count) }
+    }
+    $script:trocou = $false
+    Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + " (pacote completo). Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
 } catch {
+    if ($script:trocou -and (Test-Path (Join-Path $base 'site_anterior'))) { Remove-Item $site -Recurse -Force -ErrorAction SilentlyContinue }   # cópia pela metade: volta a anterior inteira
     if (-not (Test-Path $site) -and (Test-Path (Join-Path $base 'site_anterior'))) { Move-Item (Join-Path $base 'site_anterior') $site }
     Fim 'Não deu para atualizar' "$($_.Exception.Message). Nada foi perdido: a versão de $(Bonita $atual) continua aqui." $false
 } finally {
