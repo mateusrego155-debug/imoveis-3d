@@ -39,12 +39,18 @@ function Abrir-Janela {
     $tela.Close()
 }
 
-# já está rodando? então só abre a janela
-try {
-    $t = New-Object System.Net.Sockets.TcpClient
-    $t.Connect('127.0.0.1', $porta); $t.Close()
-    Abrir-Janela; exit
-} catch {}
+# já está rodando? se for este mesmo Imóveis 3D, só abre a janela.
+# se for um servidor velho (de uma pasta apagada ou de outra versão), desliga ele e sobe este
+$ocupada = $false
+try { $t = New-Object System.Net.Sockets.TcpClient; $t.Connect('127.0.0.1', $porta); $t.Close(); $ocupada = $true } catch {}
+if ($ocupada) {
+    $minha = (Get-Content (Join-Path $raiz 'versao.txt') -Raw).Trim()
+    $dele = ''; try { $dele = (New-Object System.Net.WebClient).DownloadString("$url" + "versao.txt").Trim() } catch {}
+    if ($dele -eq $minha) { Abrir-Janela; exit }
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*servidor.ps1*' } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 800
+}
 
 $tipos = @{
     '.html'='text/html; charset=utf-8'; '.htm'='text/html; charset=utf-8'; '.js'='application/javascript; charset=utf-8'
