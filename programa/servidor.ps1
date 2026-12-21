@@ -65,8 +65,20 @@ $l.Prefixes.Add($url)
 $l.Start()
 Abrir-Janela
 
+# a janela do Imóveis 3D ainda está aberta? (o Chrome/Edge dela usa o perfil próprio)
+function Janela-Aberta { [bool](Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } | Select-Object -First 1) }
+$viu = $false; $faltas = 0; $prox = (Get-Date).AddSeconds(2)
+
 while ($l.IsListening) {
-    $c = $l.GetContext()
+    # espera um pedido sem travar, para poder ver se a janela foi fechada (X, Alt+F4 ou o botão Fechar)
+    $ar = $l.BeginGetContext($null, $null)
+    while (-not $ar.AsyncWaitHandle.WaitOne(500)) {
+        if ((Get-Date) -lt $prox) { continue }
+        $prox = (Get-Date).AddSeconds(2)
+        if (Janela-Aberta) { $viu = $true; $faltas = 0 }
+        elseif ($viu) { $faltas++; if ($faltas -ge 2) { $l.Stop(); exit } }   # fechou: desliga o servidor e não sobra nada aberto
+    }
+    $c = $l.EndGetContext($ar)
     $res = $c.Response
     try {
         # botão "Fechar" do site (aparece ao passar o mouse no topo): fecha a janela do Imóveis 3D e desliga o servidor
