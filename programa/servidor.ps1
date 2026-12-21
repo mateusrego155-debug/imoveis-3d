@@ -12,7 +12,7 @@ try {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'))
     $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
     $lnk.Arguments = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
-    $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
+    $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
     $lnk.Save()
 } catch {}
 
