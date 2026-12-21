@@ -120,6 +120,15 @@ function Fim($texto, $detalhe, $deuCerto) {
     while ($f.Visible) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     exit
 }
+# tempo que falta, pelo ritmo até agora: "8 segundos restantes", "1 min e 20 s restantes"
+function Resta($feito, $total, $desde) {
+    $pas = ((Get-Date) - $desde).TotalSeconds
+    if ($feito -le 0 -or $pas -lt 0.8) { return 'calculando o tempo…' }
+    $r = [Math]::Ceiling($pas * ($total - $feito) / $feito)
+    if ($r -le 1) { return '1 segundo restante' }
+    if ($r -lt 60) { return "$r segundos restantes" }
+    return ('{0} min e {1} s restantes' -f [Math]::Floor($r / 60), ($r % 60))
+}
 function Bonita($v) {   # 2026.12.18-18:50  ->  18/12/2026 às 18:50
     if ($v -match '^(\d{4})\.(\d{2})\.(\d{2})-(\d{2}):?(\d{2})$') { return "$($Matches[3])/$($Matches[2])/$($Matches[1]) às $($Matches[4]):$($Matches[5])" }
     return $v
@@ -151,10 +160,10 @@ try {
     if ($total -le 0) { $total = 13MB }
     Texto $null 'Baixando a versão nova…'
     $dl = New-Object System.Net.WebClient
-    $dl.DownloadFileAsync([Uri]$url, $zip)
+    $dl.DownloadFileAsync([Uri]$url, $zip); $t0 = Get-Date
     while ($dl.IsBusy) {
         $b = 0; if (Test-Path $zip) { $b = (Get-Item $zip).Length }
-        Texto $null ('Baixando a versão nova: {0:N1} de {1:N1} MB' -f ($b / 1MB), ($total / 1MB))
+        Texto $null ('Baixando a versão nova: {0:N1} de {1:N1} MB · {2}' -f ($b / 1MB), ($total / 1MB), (Resta $b $total $t0))
         Passo (5 + 65 * [Math]::Min(1, $b / $total))   # download: 5 a 70%
     }
     if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 100KB) { throw 'o download não terminou' }
@@ -166,7 +175,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $za = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        $tot = [Math]::Max(1, ($za.Entries | Measure-Object Length -Sum).Sum); $feito = 0; $i = 0
+        $tot = [Math]::Max(1, ($za.Entries | Measure-Object Length -Sum).Sum); $feito = 0; $i = 0; $t0 = Get-Date
         foreach ($e in $za.Entries) {
             if ($e.Name -eq '') { continue }
             $dest = [IO.Path]::GetFullPath((Join-Path $tmp $e.FullName))
@@ -174,7 +183,7 @@ try {
             New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
             $feito += $e.Length; $i++
-            if ($i % 4 -eq 0) { Texto $null ('Preparando os arquivos: {0} de {1}' -f $i, $za.Entries.Count); Mostrar (70 + 25 * $feito / $tot) }
+            if ($i % 4 -eq 0) { Texto $null ('Preparando os arquivos: {0} de {1} · {2}' -f $i, $za.Entries.Count, (Resta $feito $tot $t0)); Mostrar (70 + 25 * $feito / $tot) }
         }
     } finally { $za.Dispose() }
     $novoSite = Get-ChildItem $tmp -Directory | ForEach-Object { Join-Path $_.FullName 'site' } | Where-Object { Test-Path "$_\index.html" } | Select-Object -First 1
