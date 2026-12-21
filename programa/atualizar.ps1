@@ -9,6 +9,12 @@ $base  = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $site  = Join-Path $base 'site'
 try { Add-Type 'using System;using System.Runtime.InteropServices;public static class Dwm{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);[DllImport("user32.dll")]public static extern int GetWindowLong(IntPtr h,int i);[DllImport("user32.dll")]public static extern int SetWindowLong(IntPtr h,int i,int v);}' } catch {}
 
+# identidade própria na barra de tarefas (não se mistura com o PowerShell); tem que vir antes de criar a janela
+try {
+    Add-Type 'using System;using System.Runtime.InteropServices;public static class AppId{[DllImport("shell32.dll",CharSet=CharSet.Unicode)]public static extern int SetCurrentProcessExplicitAppUserModelID(string id);}'
+    [void][AppId]::SetCurrentProcessExplicitAppUserModelID('Imoveis3D.Atualizacao')
+} catch {}
+
 # ---------- desenho ----------
 $VERDE  = [System.Drawing.Color]::FromArgb(14, 106, 64)
 $VERDE2 = [System.Drawing.Color]::FromArgb(20, 150, 90)
@@ -39,7 +45,8 @@ try {
     Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'public class JanelaImoveis : System.Windows.Forms.Form { protected override System.Windows.Forms.CreateParams CreateParams { get { var c = base.CreateParams; c.Style |= 0x20000 | 0x80000; return c; } } }'
     $f = New-Object JanelaImoveis
 } catch { $f = New-Object System.Windows.Forms.Form }
-$f.Text = 'Imóveis 3D · Atualização'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'
+try { $f.Icon = New-Object System.Drawing.Icon((Join-Path $PSScriptRoot 'icone-th.ico')) } catch {}
+$f.Text = 'Imóveis 3D'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'
 $f.ClientSize = New-Object System.Drawing.Size(480, 230); $f.BackColor = 'White'; $f.TopMost = $true
 $topo = New-Object System.Windows.Forms.Panel; $topo.SetBounds(0, 0, 480, 70); $topo.BackColor = $VERDE
 $tit = Rotulo 'Imóveis 3D' 22 12 400 32 16 $true 'White' $VERDE
