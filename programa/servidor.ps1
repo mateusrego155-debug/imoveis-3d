@@ -6,21 +6,19 @@ $url    = "http://localhost:$porta/"
 $raiz   = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
 $perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: não mistura com o Chrome dela e guarda o que o site salva
 
-# atalho "Imóveis 3D" na área de trabalho, com o ícone: criado uma vez só (se apagar, não volta).
-# se a pasta mudar de lugar e o atalho ainda existir, ele é corrigido para o endereço novo
-$base  = Split-Path $PSScriptRoot -Parent
-$marca = Join-Path $env:LOCALAPPDATA 'Imoveis3D\atalho-th.txt'
-$lnkP  = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'
-$antes = $null; try { if (Test-Path $marca) { $antes = [string](Get-Content $marca -Raw); $antes = $antes.Trim() } } catch {}
-# pasta nova (instalou de novo ou mudou de lugar): cria/corrige o atalho. Mesma pasta e sem atalho: foi apagado de propósito
-if ($antes -ne $base) { try {
-    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkP)
-    $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
-    $lnk.Arguments = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
-    $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
-    $lnk.Save()
-    New-Item -ItemType File -Force $marca | Out-Null; Set-Content $marca $base -Encoding UTF8
-} catch {} }
+# atalho "Imóveis 3D" na área de trabalho, com o ícone: confere a cada abertura.
+# não existe -> cria; existe mas aponta para outra pasta (mudou de lugar) -> corrige
+$base = Split-Path $PSScriptRoot -Parent
+$lnkP = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'
+try {
+    $sh = New-Object -ComObject WScript.Shell; $alvoVbs = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
+    $lnk = $sh.CreateShortcut($lnkP)
+    if (-not (Test-Path $lnkP) -or $lnk.Arguments -ne $alvoVbs) {
+        $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $lnk.Arguments = $alvoVbs
+        $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
+        $lnk.Save()
+    }
+} catch {}
 
 # abertura animada: ícone do TH, nome e um prédio 3D girando enquanto é construído (uns 4 segundos)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
