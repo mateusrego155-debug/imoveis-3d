@@ -13,7 +13,7 @@ $lnkP = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'
 try {
     $sh = New-Object -ComObject WScript.Shell; $alvoVbs = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
     $lnk = $sh.CreateShortcut($lnkP)
-    if (-not (Test-Path $lnkP) -or $lnk.Arguments -ne $alvoVbs) {
+    if (-not (Test-Path $lnkP) -or $lnk.Arguments -ne $alvoVbs -or $lnk.IconLocation -notlike '*icone-th.ico*') {
         $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $lnk.Arguments = $alvoVbs
         $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
         $lnk.Save()
