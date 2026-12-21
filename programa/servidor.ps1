@@ -11,7 +11,7 @@ $perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: n�
 $base  = Split-Path $PSScriptRoot -Parent
 $marca = Join-Path $env:LOCALAPPDATA 'Imoveis3D\atalho-th.txt'
 $lnkP  = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'
-$antes = if (Test-Path $marca) { (Get-Content $marca -Raw).Trim() } else { $null }
+$antes = $null; try { if (Test-Path $marca) { $antes = [string](Get-Content $marca -Raw); $antes = $antes.Trim() } } catch {}
 if ($null -eq $antes -or ($antes -ne $base -and (Test-Path $lnkP))) { try {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkP)
     $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
@@ -24,6 +24,8 @@ if ($null -eq $antes -or ($antes -ne $base -and (Test-Path $lnkP))) { try {
 # abertura animada: ícone do TH, nome e um prédio 3D girando enquanto é construído (uns 4 segundos)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 try { Add-Type 'using System;using System.Runtime.InteropServices;public static class DwmA{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);}' } catch {}
+$tela = $null
+try {
 $SW = 400; $SH = 360
 $tela = New-Object System.Windows.Forms.Form
 $tela.FormBorderStyle = 'None'; $tela.StartPosition = 'CenterScreen'; $tela.ClientSize = New-Object System.Drawing.Size($SW, $SH)
@@ -43,7 +45,7 @@ function Redondo($x, $y, $w, $h, $r) {
 }
 function Pt($x, $y) { [System.Drawing.PointF]::new([single]$x, [single]$y) }
 $script:ini = Get-Date
-$tela.Add_Paint({
+$tela.Add_Paint({ try {
     $g = $_.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'; $g.InterpolationMode = 'HighQualityBicubic'
     $t = ((Get-Date) - $script:ini).TotalSeconds; $cx = $SW / 2
     $fundo = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, $SW, $SH)), (Cor 255 38 38 42), (Cor 255 18 18 22), 90)
@@ -55,7 +57,7 @@ $tela.Add_Paint({
     if ($ico -and $e -gt 0) {
         $caixa = Redondo $ix $iy $is $is 22; $g.SetClip($caixa)
         $cm = New-Object System.Drawing.Imaging.ColorMatrix; $cm.Matrix33 = [single]$e; $ia = New-Object System.Drawing.Imaging.ImageAttributes; $ia.SetColorMatrix($cm)
-        $g.DrawImage($ico, (New-Object System.Drawing.Rectangle([int]$ix, [int]$iy, [int]$is, [int]$is)), 0, 0, $ico.Width, $ico.Height, 'Pixel', $ia)
+        $g.DrawImage($ico, (New-Object System.Drawing.Rectangle([int]$ix, [int]$iy, [int]$is, [int]$is)), [int]0, [int]0, [int]$ico.Width, [int]$ico.Height, [System.Drawing.GraphicsUnit]::Pixel, $ia)
         $sp = ($t - 0.5) / 0.7
         if ($sp -gt 0 -and $sp -lt 1) { $x = $ix - $is * 0.5 + $sp * $is * 2
             $g.FillPolygon((Pincel 70 255 255 255), [System.Drawing.PointF[]]@((Pt $x $iy), (Pt ($x + $is / 5) $iy), (Pt ($x + $is / 5 - $is / 2) ($iy + $is)), (Pt ($x - $is / 2) ($iy + $is)))) }
@@ -104,14 +106,18 @@ $tela.Add_Paint({
         $txt = $FRASES[$k]; $a = if ($k -lt 3) { [Math]::Min(1, [Math]::Min($lt / 0.2, (1 - $lt) / 0.2)) } else { [Math]::Min(1, $lt / 0.2) } }
         $fo = $fFrase; $cc = @(200, 200, 205) } else { $txt = 'Pronto!'; $a = Ez (($t - 3.4) / 0.2); $fo = $fPronto; $cc = @(240, 205, 130) }
     if ($txt) { $w = $g.MeasureString($txt, $fo).Width; $g.DrawString($txt, $fo, (Pincel (255 * [Math]::Max(0, $a)) $cc[0] $cc[1] $cc[2]), ($cx - $w / 2), 316) }
-})
+} catch {} })
 $tela.Show()
 # cantos redondos e lisos no Windows 11; no 10 recorta
 $liso = $false; try { $v = 2; $liso = ([DwmA]::DwmSetWindowAttribute($tela.Handle, 33, [ref]$v, 4) -eq 0) } catch {}
 if (-not $liso) { $tela.Region = New-Object System.Drawing.Region((Redondo 0 0 $SW $SH 22)) }
+} catch { try { if ($tela) { $tela.Close() } } catch {}; $tela = $null }
 function Animar($ate) {   # roda a animação até o segundo $ate (aparece e some com fade)
+    if (-not $tela) { return }
+    try {
     while ($true) { $t = ((Get-Date) - $script:ini).TotalSeconds; if ($t -ge $ate) { break }
         $tela.Opacity = [Math]::Min([Math]::Min(1, $t / 0.35), [Math]::Max(0, (4.2 - $t) / 0.4)); $tela.Invalidate(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 25 }
+    } catch { try { $tela.Close() } catch {}; $script:tela = $null }
 }
 Animar 0.3
 
@@ -131,7 +137,7 @@ function Abrir-Janela {
     } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
     # a abertura termina (o navegador abre por trás dela)
     Animar 4.2
-    $tela.Close()
+    if ($tela) { try { $tela.Close() } catch {} }
 }
 
 # já está rodando? se for este mesmo Imóveis 3D, só abre a janela.
