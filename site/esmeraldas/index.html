@@ -1298,7 +1298,7 @@ setTimeout(()=>{try{
   const DIRV=m=>(m<3?NORTH:EAST).clone().multiplyScalar(-1);
   const cls=(u,az)=>{const c=Math.max(-1,...u.sol.faces.map(f=>Math.cos(f.A-az)));return c>.7?'frente':c>-.2?'lado':'costas'};
   for(const u of UNITS)if(u.sol){u.vento=cls(u,Math.PI/2);u.ventoN=cls(u,0)}
-  let on=true;try{on=localStorage.getItem('imoveis-vento')!=='0'}catch(e){}
+  let on=false;/* abre sempre sem o vento: liga pelo painel */
   /* painel */
   const sol=document.getElementById('solT').closest('details'),det=document.createElement('details');det.open=true;
   det.innerHTML='<summary>Lado do vento</summary><label><input type="checkbox" id="fVento">Mostrar o vento passando</label><div class="solleg" id="ventoLeg"></div><p class="note">O vento vem do leste de abril a dezembro e mais do norte de janeiro a março. É fraco a moderado, mais forte em setembro e outubro.</p>';
@@ -1330,7 +1330,7 @@ setTimeout(()=>{try{
     if(on){quadro((performance.now()-t0)/1000);needR=true;/* seta na direção do vento como aparece na tela */
       const d=DIRV(mes),ang=Math.atan2(d.x*Math.cos(O.az)-d.z*Math.sin(O.az),-(d.x*Math.sin(O.az)+d.z*Math.cos(O.az)));seta.style.transform=`rotate(${ang*180/Math.PI-90}deg)`}
     requestAnimationFrame(passo)};
-  fv.onchange=()=>{on=fv.checked;needR=true;try{localStorage.setItem('imoveis-vento',on?'1':'0')}catch(e){}};
+  fv.onchange=()=>{on=fv.checked;needR=true};
   /* cartão do apartamento */
   /* cartão do apartamento: acrescenta a linha do vento quando o cartão é montado */
   const cb=document.getElementById('cardBody');new MutationObserver(()=>{try{const u=SEL,x=document.getElementById('solX');if(!u||!u.vento||!x||cb.querySelector('.ventoL'))return;const p=document.createElement('p');p.className='ventoL';p.style.cssText='margin:6px 0 2px;font-size:13px;line-height:1.35;display:flex;gap:8px;align-items:flex-start';
@@ -1482,7 +1482,7 @@ function loop(t){if(goal){const q=Math.min(1,(t-goal.t0)/(goal.dur||1600)),e=q<.
           if(vis){const w=L.el.textContent.length*6.6,bx={l:x-w/2,r:x+w/2,t:y-9,b:y+9};if(placed.some(q=>bx.l<q.r&&bx.r>q.l&&bx.t<q.b&&bx.b>q.t))vis=false;else{placed.push(bx);cnt++;L.el.style.left=x+'px';L.el.style.top=y+'px'}}}}
         if(vis!==L.on){L.on=vis;L.el.style.display=vis?'':'none'}}}}
   requestAnimationFrame(loop)}
-X.ui();if(XC.rua)VIEWS.rua=XC.rua;const SAVED=X.restore();mes=new Date().getMonth();/* abre sempre no mês de hoje (pela data do aparelho), não no último mês salvo */try{if(localStorage.getItem(SK+'-so'))soCond(true)}catch(e){}{const tr=F.torre;setCond(F.cd,false);F.torre=tr;if($('segTorre'))for(const x of $('segTorre').children)x.setAttribute('aria-pressed',+x.dataset.t===F.torre);if($('fBloco'))$('fBloco').value=String(F.torre);paint()}setSun();X.syncCats();
+X.ui();if(XC.rua)VIEWS.rua=XC.rua;const SAVED=X.restore();mes=new Date().getMonth();F.ceu=false;$('fCeu').checked=false;/* abre sempre sem o sol e os feixes: liga em Sol e sombra *//* abre sempre no mês de hoje (pela data do aparelho), não no último mês salvo */try{if(localStorage.getItem(SK+'-so'))soCond(true)}catch(e){}{const tr=F.torre;setCond(F.cd,false);F.torre=tr;if($('segTorre'))for(const x of $('segTorre').children)x.setAttribute('aria-pressed',+x.dataset.t===F.torre);if($('fBloco'))$('fBloco').value=String(F.torre);paint()}setSun();X.syncCats();
 if(new URLSearchParams(location.search).get('de')==='mapa'){{const c=CC();Object.assign(O,{tx:c.x,ty:0,tz:c.z,az:.2,el:1.45,d:2400})}VIEWS.aerea();goal.dur=3400;goal.t0+=300}else{VIEWS.aerea();goal.t0-=1600}
 if(SAVED&&SAVED.view&&VIEWS[SAVED.view]&&!['aerea','cidade'].includes(SAVED.view)&&new URLSearchParams(location.search).get('de')!=='mapa'){curView=SAVED.view;for(const x of $('views').children)x.setAttribute('aria-pressed',x.dataset.v===curView);goal=null;VIEWS[curView]();goal.t0-=1600}
 requestAnimationFrame(loop);

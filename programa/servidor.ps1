@@ -31,7 +31,7 @@ $tela = New-Object System.Windows.Forms.Form
 $tela.FormBorderStyle = 'None'; $tela.StartPosition = 'CenterScreen'; $tela.ClientSize = New-Object System.Drawing.Size($SW, $SH)
 $tela.BackColor = [System.Drawing.Color]::FromArgb(24, 24, 28); $tela.TopMost = $true; $tela.ShowInTaskbar = $false; $tela.Opacity = 0
 [System.Windows.Forms.Control].GetProperty('DoubleBuffered', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($tela, $true, $null)
-$ico = $null; try { $ico = (New-Object System.Drawing.Icon((Join-Path $PSScriptRoot 'icone-th.ico'), 256, 256)).ToBitmap() } catch {}
+$ico = $null; try { $ico = [System.Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'icone-th.png')) } catch {}   # PNG: o .ico de 256 vinha como chuvisco
 $fNome = New-Object System.Drawing.Font('Segoe UI', 18, [System.Drawing.FontStyle]::Bold)
 $fFrase = New-Object System.Drawing.Font('Segoe UI', 9.5); $fPronto = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
 $FRASES = @('Carregando os condomínios…', 'Preparando o mapa…', 'Montando as torres…', 'Quase pronto…')
