@@ -7,7 +7,7 @@ $repo  = 'mateusrego155-debug/imoveis-3d'
 $raw   = "https://raw.githubusercontent.com/$repo/main"
 $base  = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $site  = Join-Path $base 'site'
-try { Add-Type 'using System;using System.Runtime.InteropServices;public static class Dwm{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);}' } catch {}
+try { Add-Type 'using System;using System.Runtime.InteropServices;public static class Dwm{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);[DllImport("user32.dll")]public static extern int GetWindowLong(IntPtr h,int i);[DllImport("user32.dll")]public static extern int SetWindowLong(IntPtr h,int i,int v);}' } catch {}
 
 # ---------- desenho ----------
 $VERDE  = [System.Drawing.Color]::FromArgb(14, 106, 64)
@@ -80,6 +80,8 @@ $f.Add_KeyDown({ if ($ok.Visible -and ($_.KeyCode -eq 'Enter' -or $_.KeyCode -eq
 
 $f.Controls.AddRange(@($topo, $chk, $msg, $pct, $trilho, $det, $ok))
 $f.Show(); [System.Windows.Forms.Application]::DoEvents()
+# sem moldura o Windows não deixa voltar do minimizado: liga o estilo de minimizar (0x20000) e o menu (0x80000)
+try { [void][Dwm]::SetWindowLong($f.Handle, -16, ([Dwm]::GetWindowLong($f.Handle, -16) -bor 0xA0000)) } catch {}
 # cantos redondos e lisos do próprio Windows 11; no Windows 10 recorta (fica um pouco serrilhado)
 $liso = $false
 try { $v = 2; $liso = ([Dwm]::DwmSetWindowAttribute($f.Handle, 33, [ref]$v, 4) -eq 0) } catch {}

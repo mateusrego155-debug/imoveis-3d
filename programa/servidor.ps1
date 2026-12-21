@@ -6,15 +6,17 @@ $url    = "http://localhost:$porta/"
 $raiz   = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
 $perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: não mistura com o Chrome dela e guarda o que o site salva
 
-# atalho "Imóveis 3D" na área de trabalho, com o ícone (refeito a cada abertura: se a pasta mudar de lugar, ele acompanha)
-try {
+# atalho "Imóveis 3D" na área de trabalho, com o ícone: criado uma vez só (se apagar, não volta)
+$marca = Join-Path $env:LOCALAPPDATA 'Imoveis3D\atalho-th.txt'
+if (-not (Test-Path $marca)) { try {
     $base = Split-Path $PSScriptRoot -Parent
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'))
     $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
     $lnk.Arguments = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
     $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
     $lnk.Save()
-} catch {}
+    New-Item -ItemType File -Force $marca | Out-Null
+} catch {} }
 
 # telinha "Abrindo…" enquanto o navegador sobe
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
