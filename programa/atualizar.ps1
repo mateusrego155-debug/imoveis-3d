@@ -33,7 +33,12 @@ function Rotulo($txt, $x, $y, $w, $h, $tam, $neg, $cor, $fundo) {
 }
 
 # ---------- janela (sem a moldura do Windows, cantos redondos, cabeçalho verde) ----------
-$f = New-Object System.Windows.Forms.Form
+# janela sem moldura que ainda deixa minimizar e voltar pela barra de tarefas (o Windows tirava esse estilo de volta)
+$f = $null
+try {
+    Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'public class JanelaImoveis : System.Windows.Forms.Form { protected override System.Windows.Forms.CreateParams CreateParams { get { var c = base.CreateParams; c.Style |= 0x20000 | 0x80000; return c; } } }'
+    $f = New-Object JanelaImoveis
+} catch { $f = New-Object System.Windows.Forms.Form }
 $f.Text = 'Imóveis 3D · Atualização'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'
 $f.ClientSize = New-Object System.Drawing.Size(480, 230); $f.BackColor = 'White'; $f.TopMost = $true
 $topo = New-Object System.Windows.Forms.Panel; $topo.SetBounds(0, 0, 480, 70); $topo.BackColor = $VERDE
@@ -80,8 +85,6 @@ $f.Add_KeyDown({ if ($ok.Visible -and ($_.KeyCode -eq 'Enter' -or $_.KeyCode -eq
 
 $f.Controls.AddRange(@($topo, $chk, $msg, $pct, $trilho, $det, $ok))
 $f.Show(); [System.Windows.Forms.Application]::DoEvents()
-# sem moldura o Windows não deixa voltar do minimizado: liga o estilo de minimizar (0x20000) e o menu (0x80000)
-try { [void][Dwm]::SetWindowLong($f.Handle, -16, ([Dwm]::GetWindowLong($f.Handle, -16) -bor 0xA0000)) } catch {}
 # cantos redondos e lisos do próprio Windows 11; no Windows 10 recorta (fica um pouco serrilhado)
 $liso = $false
 try { $v = 2; $liso = ([Dwm]::DwmSetWindowAttribute($f.Handle, 33, [ref]$v, 4) -eq 0) } catch {}
