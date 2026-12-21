@@ -7,7 +7,7 @@ $repo  = 'mateusrego155-debug/imoveis-3d'
 $raw   = "https://raw.githubusercontent.com/$repo/main"
 $base  = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $site  = Join-Path $base 'site'
-try { Add-Type 'using System;using System.Runtime.InteropServices;public static class Dwm{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);[DllImport("user32.dll")]public static extern int GetWindowLong(IntPtr h,int i);[DllImport("user32.dll")]public static extern int SetWindowLong(IntPtr h,int i,int v);}' } catch {}
+try { Add-Type 'using System;using System.Runtime.InteropServices;public static class Dwm{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);}' } catch {}
 
 # identidade própria na barra de tarefas (não se mistura com o PowerShell); tem que vir antes de criar a janela
 try {
@@ -39,12 +39,8 @@ function Rotulo($txt, $x, $y, $w, $h, $tam, $neg, $cor, $fundo) {
 }
 
 # ---------- janela (sem a moldura do Windows, cantos redondos, cabeçalho verde) ----------
-# janela sem moldura que ainda deixa minimizar e voltar pela barra de tarefas (o Windows tirava esse estilo de volta)
-$f = $null
-try {
-    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'public class JanelaImoveis : System.Windows.Forms.Form { protected override System.Windows.Forms.CreateParams CreateParams { get { var c = base.CreateParams; c.Style |= 0x20000 | 0x80000; return c; } } }'
-    $f = New-Object JanelaImoveis
-} catch { $f = New-Object System.Windows.Forms.Form }
+# sem minimizar: a janela sem moldura não voltava da barra de tarefas
+$f = New-Object System.Windows.Forms.Form; $f.MinimizeBox = $false
 try { $f.Icon = New-Object System.Drawing.Icon((Join-Path $PSScriptRoot 'icone-th.ico')) } catch {}
 $f.Text = 'Imóveis 3D'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'
 $f.ClientSize = New-Object System.Drawing.Size(480, 230); $f.BackColor = 'White'; $f.TopMost = $true
@@ -53,9 +49,7 @@ $tit = Rotulo 'Imóveis 3D' 22 12 400 32 16 $true 'White' $VERDE
 $sub = Rotulo 'Atualização' 24 42 300 20 9 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE
 $xx  = Rotulo '✕' 446 10 24 24 11 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE
 $xx.Cursor = 'Hand'; $xx.Add_Click({ $f.Close() })
-$mn  = Rotulo '–' 418 8 24 26 13 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE   # minimizar
-$mn.Cursor = 'Hand'; $mn.Add_Click({ $f.WindowState = 'Minimized' })
-$topo.Controls.AddRange(@($tit, $sub, $mn, $xx))
+$topo.Controls.AddRange(@($tit, $sub, $xx))
 # arrastar a janela pelo cabeçalho verde
 $script:pega = $null
 foreach ($c in @($topo, $tit, $sub)) {
@@ -92,6 +86,7 @@ $f.Add_KeyDown({ if ($ok.Visible -and ($_.KeyCode -eq 'Enter' -or $_.KeyCode -eq
 
 $f.Controls.AddRange(@($topo, $chk, $msg, $pct, $trilho, $det, $ok))
 $f.Show(); [System.Windows.Forms.Application]::DoEvents()
+$f.TopMost = $false   # abre na frente, mas dá para usar outra janela por cima
 # cantos redondos e lisos do próprio Windows 11; no Windows 10 recorta (fica um pouco serrilhado)
 $liso = $false
 try { $v = 2; $liso = ([Dwm]::DwmSetWindowAttribute($f.Handle, 33, [ref]$v, 4) -eq 0) } catch {}
