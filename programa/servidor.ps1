@@ -12,7 +12,8 @@ $base  = Split-Path $PSScriptRoot -Parent
 $marca = Join-Path $env:LOCALAPPDATA 'Imoveis3D\atalho-th.txt'
 $lnkP  = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'
 $antes = $null; try { if (Test-Path $marca) { $antes = [string](Get-Content $marca -Raw); $antes = $antes.Trim() } } catch {}
-if ($null -eq $antes -or ($antes -ne $base -and (Test-Path $lnkP))) { try {
+# pasta nova (instalou de novo ou mudou de lugar): cria/corrige o atalho. Mesma pasta e sem atalho: foi apagado de propósito
+if ($antes -ne $base) { try {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkP)
     $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
     $lnk.Arguments = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
