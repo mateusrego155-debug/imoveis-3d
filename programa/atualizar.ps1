@@ -111,18 +111,23 @@ function Frase {
 
 # ---------- barra ----------
 function Mostrar($p) {
-    $script:vis = [Math]::Max(0, [Math]::Min(100, $p)); $pct.Text = ('{0}%' -f [int][Math]::Floor($script:vis))
+    $script:vis = [Math]::Max(0.0, [Math]::Min(100.0, $p)); $pct.Text = ('{0}%' -f [int][Math]::Floor($script:vis))
     $trilho.Invalidate(); Frase; [System.Windows.Forms.Application]::DoEvents()
 }
 # um passo da barra deslizando em direção ao alvo
-function Passo($alvo) { if ($alvo -gt $script:vis) { Mostrar ([Math]::Min($alvo, $script:vis + ($alvo - $script:vis) * 0.18 + 0.05)) } else { [System.Windows.Forms.Application]::DoEvents() }; Start-Sleep -Milliseconds 30 }
+# números quebrados sempre como [double]: com inteiro o PowerShell arredonda e a barra nunca sai do lugar
+function Passo([double]$alvo) { if ($alvo -gt $script:vis) { Mostrar ([Math]::Min($alvo, $script:vis + ($alvo - $script:vis) * 0.18 + 0.05)) } else { [System.Windows.Forms.Application]::DoEvents() }; Start-Sleep -Milliseconds 30 }
 function Ate($alvo) { while ($script:vis -lt $alvo - 0.01 -and $f.Visible) { Passo $alvo } }
 function Texto($m, $d) { if ($null -ne $m) { $msg.Text = $m }; if ($null -ne $d) { $det.Text = $d }; [System.Windows.Forms.Application]::DoEvents() }
 # fim: mostra o resultado e espera o OK (não abre o programa de novo)
 function Fim($texto, $detalhe, $deuCerto) {
-    if ($deuCerto) { Ate 100; $chk.Visible = $true; $msg.Left = $chk.Right + 8 } else { $pct.Text = '' }
+    if ($deuCerto) {
+        $lim = (Get-Date).AddSeconds(1.5); while ($script:vis -lt 99.99 -and $f.Visible -and (Get-Date) -lt $lim) { Passo 100 }
+        Mostrar 100; $chk.Visible = $true; $msg.Left = $chk.Right + 8 } else { $pct.Text = '' }
     Texto $texto $detalhe; $ok.Visible = $true; $f.Activate()
     while ($f.Visible) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
+    # só depois de a janela fechar: apagar os temporários pode demorar (antivírus) e prendia a barra em 99%
+    if ($temp) { try { [IO.Directory]::Delete($temp, $true) } catch {} }
     exit
 }
 # tempo que falta, pelo ritmo até agora: "8 segundos restantes", "1 min e 20 s restantes"
@@ -144,7 +149,7 @@ function Baixar($u, $dest, $antes, $total, $t0, $rot, $de, $ate) {
             $out.Write($buf, 0, $n); $b += $n
             if (((Get-Date) - $ult).TotalMilliseconds -gt 80) { $ult = Get-Date
                 Texto $null ('{0}: {1:N1} de {2:N1} MB · {3}' -f $rot, ($b / 1MB), ($total / 1MB), (Resta $b $total $t0))
-                Mostrar ($de + ($ate - $de) * [Math]::Min(1, $b / $total)) }
+                Mostrar ($de + ($ate - $de) * [Math]::Min(1.0, $b / $total)) }
         }
     } finally { $out.Close(); $in.Close(); $rs.Close() }
     return $b
@@ -182,7 +187,7 @@ if ($nova -eq $atual -or [string]::CompareOrdinal($nova, $atual) -lt 0) {
 
 # ---------- 2. rápido: baixa só os arquivos que mudaram (pela lista do GitHub) ----------
 $tmp = Join-Path $env:TEMP ('imoveis3d_' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory $tmp | Out-Null
+New-Item -ItemType Directory $tmp | Out-Null; $temp = $tmp   # $temp: tudo que a faxina do fim apaga
 try {
     Texto $null 'Vendo o que mudou…'
     $man = (New-Object System.Net.WebClient).DownloadString("$raw/manifesto.txt?t=$([DateTime]::Now.Ticks)")
@@ -211,11 +216,10 @@ try {
         Copy-Item (Join-Path $tmp $r) $alvo -Force; $k++
         Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $lista.Count); Mostrar (90 + 9 * $k / $lista.Count)
     }
-    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
     Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + " (baixou só " + $lista.Count + " arquivo" + $(if ($lista.Count -gt 1) { 's' } else { '' }) + "). Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
 } catch {
     # qualquer problema: segue pelo pacote inteiro, como antes
-    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $tmp | Out-Null
+    $tmp = Join-Path $tmp 'pacote'; New-Item -ItemType Directory -Force $tmp | Out-Null
 }
 
 # ---------- 2b. pacote inteiro (a barra acompanha o download de verdade) ----------
@@ -268,6 +272,4 @@ try {
     if ($script:trocou -and (Test-Path (Join-Path $base 'site_anterior'))) { Remove-Item $site -Recurse -Force -ErrorAction SilentlyContinue }   # cópia pela metade: volta a anterior inteira
     if (-not (Test-Path $site) -and (Test-Path (Join-Path $base 'site_anterior'))) { Move-Item (Join-Path $base 'site_anterior') $site }
     Fim 'Não deu para atualizar' "$($_.Exception.Message). Nada foi perdido: a versão de $(Bonita $atual) continua aqui." $false
-} finally {
-    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

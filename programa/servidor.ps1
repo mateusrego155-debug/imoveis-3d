@@ -35,7 +35,7 @@ $fNome = New-Object System.Drawing.Font('Segoe UI', 18, [System.Drawing.FontStyl
 $fFrase = New-Object System.Drawing.Font('Segoe UI', 9.5); $fPronto = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
 $FRASES = @('Carregando os condomínios…', 'Preparando o mapa…', 'Montando as torres…', 'Quase pronto…')
 function Ez($x) { if ($x -le 0) { 0 } elseif ($x -ge 1) { 1 } else { 3 * $x * $x - 2 * $x * $x * $x } }
-function Cor($a, $r, $g, $b) { [System.Drawing.Color]::FromArgb([int][Math]::Max(0, [Math]::Min(255, $a)), [int][Math]::Min(255, $r), [int][Math]::Min(255, $g), [int][Math]::Min(255, $b)) }
+function Cor($a, $r, $g, $b) { [System.Drawing.Color]::FromArgb([int][Math]::Max(0.0, [Math]::Min(255, $a)), [int][Math]::Min(255, $r), [int][Math]::Min(255, $g), [int][Math]::Min(255, $b)) }
 function Pincel($a, $r, $g, $b) { New-Object System.Drawing.SolidBrush((Cor $a $r $g $b)) }
 function Redondo($x, $y, $w, $h, $r) {
     $p = New-Object System.Drawing.Drawing2D.GraphicsPath; $d = 2 * $r
@@ -69,7 +69,7 @@ $tela.Add_Paint({ try {
     $pe = Ez (($t - 0.8) / 2.2); $ge = Ez (($t - 0.7) / 0.3); $by = 300; $sc = 46; $fh = 0.27; $HW = 0.55; $HD = 0.42; $mHW = -0.55; $mHD = -0.42; $FL = 6
     $th = 0.6 + $t * 1.35; $c = [Math]::Cos($th); $s = [Math]::Sin($th)
     $P = { param($x, $y, $z) Pt ($cx + ($x * $c - $z * $s) * $sc) ($by - $y * $sc + ($x * $s + $z * $c) * $sc * 0.38) }
-    $Luz = { param($nx, $nz, $r, $gg, $b, $extra) $xr = $nx * $c - $nz * $s; $zr = $nx * $s + $nz * $c; $k = 0.5 + 0.5 * [Math]::Max(0, -0.55 * $xr + 0.83 * $zr) + $extra; Pincel 255 ($r * $k) ($gg * $k) ($b * $k) }
+    $Luz = { param($nx, $nz, $r, $gg, $b, $extra) $xr = $nx * $c - $nz * $s; $zr = $nx * $s + $nz * $c; $k = 0.5 + 0.5 * [Math]::Max(0.0, -0.55 * $xr + 0.83 * $zr) + $extra; Pincel 255 ($r * $k) ($gg * $k) ($b * $k) }
     $g.FillEllipse((Pincel (30 * $ge) 214 170 90), ($cx - 66), ($by - 13), 132, 26); $g.FillEllipse((Pincel (35 * $ge) 214 170 90), ($cx - 44), ($by - 8), 88, 16)
     $n = $pe * $FL; $Hc = $n * $fh
     if ($Hc -gt 0.002) {
@@ -82,7 +82,7 @@ $tela.Add_Paint({ try {
             $jan = & $Luz $nx $nz 255 232 160 0.15
             for ($k = 0; $k -lt $FL; $k++) {
                 $fa = $n - $k; if ($fa -le 0.5) { break }
-                $al = 255 * [Math]::Min(1, ($fa - 0.5) * 2); $jc = $jan.Color; $jb = Pincel $al $jc.R $jc.G $jc.B
+                $al = 255 * [Math]::Min(1.0, ($fa - 0.5) * 2); $jc = $jan.Color; $jb = Pincel $al $jc.R $jc.G $jc.B
                 $y0 = $k * $fh + 0.07; $y1 = ($k + 1) * $fh - 0.07
                 for ($q = 0; $q -lt $nw; $q++) { $u0 = ($q + 0.28) / $nw; $u1 = ($q + 0.72) / $nw
                     $x0 = $ax + ($bx - $ax) * $u0; $z0 = $az + ($bz - $az) * $u0; $x1 = $ax + ($bx - $ax) * $u1; $z1 = $az + ($bz - $az) * $u1
@@ -102,9 +102,9 @@ $tela.Add_Paint({ try {
     }
     # frases embaixo
     if ($t -lt 3.4) { if ($t -lt 0.8) { $txt = ''; $a = 0 } else { $k = [Math]::Min(3, [Math]::Floor(($t - 0.8) / 0.65)); $lt = (($t - 0.8) - $k * 0.65) / 0.65
-        $txt = $FRASES[$k]; $a = if ($k -lt 3) { [Math]::Min(1, [Math]::Min($lt / 0.2, (1 - $lt) / 0.2)) } else { [Math]::Min(1, $lt / 0.2) } }
+        $txt = $FRASES[$k]; $a = if ($k -lt 3) { [Math]::Min(1.0, [Math]::Min($lt / 0.2, (1 - $lt) / 0.2)) } else { [Math]::Min(1.0, $lt / 0.2) } }
         $fo = $fFrase; $cc = @(200, 200, 205) } else { $txt = 'Pronto!'; $a = Ez (($t - 3.4) / 0.2); $fo = $fPronto; $cc = @(240, 205, 130) }
-    if ($txt) { $w = $g.MeasureString($txt, $fo).Width; $g.DrawString($txt, $fo, (Pincel (255 * [Math]::Max(0, $a)) $cc[0] $cc[1] $cc[2]), ($cx - $w / 2), 316) }
+    if ($txt) { $w = $g.MeasureString($txt, $fo).Width; $g.DrawString($txt, $fo, (Pincel (255 * [Math]::Max(0.0, $a)) $cc[0] $cc[1] $cc[2]), ($cx - $w / 2), 316) }
 } catch {} })
 $tela.Show()
 # cantos redondos e lisos no Windows 11; no 10 recorta
@@ -115,7 +115,7 @@ function Animar($ate) {   # roda a animação até o segundo $ate (aparece e som
     if (-not $tela) { return }
     try {
     while ($true) { $t = ((Get-Date) - $script:ini).TotalSeconds; if ($t -ge $ate) { break }
-        $tela.Opacity = [Math]::Min([Math]::Min(1, $t / 0.35), [Math]::Max(0, (4.2 - $t) / 0.4)); $tela.Invalidate(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 25 }
+        $tela.Opacity = [Math]::Min([Math]::Min(1.0, $t / 0.35), [Math]::Max(0.0, (4.2 - $t) / 0.4)); $tela.Invalidate(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 25 }
     } catch { try { $tela.Close() } catch {}; $script:tela = $null }
 }
 Animar 0.3
