@@ -85,16 +85,23 @@ $('todos').onclick=()=>troca(lista());
 document.querySelector('.marcar').onclick=e=>{const s=e.target.dataset.s;if(!s||!sel.size)return;for(const k of sel)atual[k]=s;sel.clear();avisa('');zeraConf();rascunho();desenha()};
 $('zerar').onclick=()=>{if(!conf){$('zerar').classList.add('conf');$('zerar').textContent='Clique de novo para confirmar';conf=setTimeout(zeraConf,5000);return}
   for(const k of lista())delete atual[k];sel.clear();zeraConf();avisa('');rascunho();desenha()};
-$('enviar').onclick=()=>{try{grava(CHAVE,atual);salvo={...atual};rascunho();pe();avisa('Pronto! O projeto 3D já está com a situação nova.')}catch(e){avisa('Não deu para gravar neste navegador. Use "Salvar cópia" para não perder.',1)}};
+const PROG=location.port==='8765';/* aberto pelo programa do computador: ele guarda num arquivo, que a tela cheia também lê */
+const noProg=()=>fetch('/__disp',{method:'POST',body:localStorage.getItem(CHAVE)}).then(r=>{if(!r.ok)throw 0});
+$('enviar').onclick=async()=>{const antes=localStorage.getItem(CHAVE),foto={...atual};try{grava(CHAVE,foto);if(PROG)await noProg();salvo=foto;rascunho();pe();avisa('Pronto! O projeto 3D já está com a situação nova.');return true}
+  catch(e){try{antes===null?localStorage.removeItem(CHAVE):localStorage.setItem(CHAVE,antes)}catch(x){}avisa(PROG?'O programa está desligado. Abra o Imóveis 3D pelo atalho e clique de novo em "Atualizar sistema". Suas marcações continuam aqui.':'Não deu para gravar neste navegador. Use "Salvar cópia" para não perder.',1)}};
+async function doPrograma(){if(!PROG)return;try{const r=await fetch('/__disp');if(r.status===200){const semMud=!mudancas(),t=await r.text();salvo=limpa(JSON.parse(t).dados);localStorage.setItem(CHAVE,t);if(semMud)atual={...salvo};if(!sel.size)desenha()}
+  else if(r.status===204&&localStorage.getItem(CHAVE))await noProg()/* marcações feitas antes de existir o arquivo */}catch(e){}}
+addEventListener('focus',doPrograma);
+const abre3D=()=>{if(!PROG){window.open($('abrir').href,'imoveis3d');return}fetch('/__abrir',{method:'POST'}).then(r=>{if(!r.ok)throw 0}).catch(()=>avisa('O programa está desligado. Abra o Imóveis 3D pelo atalho.',1))};
 $('salvar').onclick=()=>{const a=document.createElement('a'),d=new Date(),p=x=>String(x).padStart(2,'0');a.href=URL.createObjectURL(new Blob([JSON.stringify({sistema:CHAVE,versao:1,salvo:d.toISOString(),dados:atual},null,1)],{type:'application/json'}));
   a.download=`disponibilidade-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);avisa('Cópia salva na pasta de downloads.')};
 $('carregar').onclick=()=>$('arq').click();
 $('arq').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(j.sistema!==CHAVE||!j.dados||typeof j.dados!=='object')throw 0;atual=limpa(j.dados);sel.clear();zeraConf();rascunho();desenha();avisa('Cópia carregada. Confira e clique em "Atualizar sistema".')}catch(x){avisa('Esse arquivo não é uma cópia da disponibilidade.',1)}};
 /* sair com mudanças pendentes: pergunta antes. Ao fechar a aba ou recarregar, o Chrome só permite o aviso dele, com o texto dele */
 addEventListener('beforeunload',e=>{if(mudancas()){e.preventDefault();e.returnValue=''}});
-$('abrir').onclick=e=>{const m=mudancas();if(!m)return;e.preventDefault();$('sairP').textContent=(m===1?'1 mudança ainda não foi enviada':m+' mudanças ainda não foram enviadas')+' ao projeto 3D.';$('sair').showModal()};
-$('sair').onclick=e=>{const a=e.target.dataset.a;if(!a)return;$('sair').close();if(a==='fica')return;if(a==='salva'){$('enviar').click();if(mudancas())return}window.open($('abrir').href,'imoveis3d')};
+$('abrir').onclick=e=>{const m=mudancas();e.preventDefault();if(!m){abre3D();return}$('sairP').textContent=(m===1?'1 mudança ainda não foi enviada':m+' mudanças ainda não foram enviadas')+' ao projeto 3D.';$('sair').showModal()};
+$('sair').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;$('sair').close();if(a==='fica')return;if(a==='salva'&&!await $('enviar').onclick())return;abre3D()};
 addEventListener('storage',e=>{if(e.key===CHAVE){const semMud=!mudancas();salvo=le(CHAVE)||{};if(semMud)atual={...salvo};desenha()}});
-zeraConf();desenha();
-</script><script>if(location.port==='8765'){const v=()=>fetch('/__vivo').catch(()=>{});v();setInterval(v,20000);addEventListener('pagehide',()=>navigator.sendBeacon('/__saiu'))}</script>
+zeraConf();desenha();doPrograma();
+</script><script>if(location.port==='8765'){const q=location.pathname==='/disponibilidade.html'?'?d':'',v=()=>fetch('/__vivo'+q).catch(()=>{});v();setInterval(v,20000);addEventListener('pagehide',()=>navigator.sendBeacon('/__saiu'+q))}</script>
 </body></html>

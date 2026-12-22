@@ -1,9 +1,12 @@
 ﻿# Imóveis 3D - servidor local (não precisa instalar nada, usa o que já vem no Windows)
-# Serve a pasta "site" em http://localhost:8765 e abre numa aba normal do Chrome. Sem internet.
+# Serve a pasta "site" em http://localhost:8765 e abre numa janela própria do Chrome, em tela cheia. Sem internet.
+# A tela de disponibilidade abre no Chrome normal; o que ela grava fica num arquivo que os dois Chromes leem por aqui
 $ErrorActionPreference = 'Stop'
 $porta  = 8765
 $url    = "http://localhost:$porta/"
 $raiz   = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
+$perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: não mistura com o Chrome dela e guarda o que o site salva
+$disp   = Join-Path $env:LOCALAPPDATA 'Imoveis3D\disponibilidade-v1.json'   # NOME FIXO: não muda entre versões
 
 # atalho "Imóveis 3D" na área de trabalho, com o ícone: confere a cada abertura.
 # não existe -> cria; existe mas aponta para outra pasta (mudou de lugar) -> corrige
@@ -119,20 +122,26 @@ function Animar($ate) {   # roda a animação até o segundo $ate (aparece e som
 }
 Animar 0.3
 
+$cands = @(
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
+$nav = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 function Abrir-Janela {
-    $cands = @(
-        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
-        "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
-        "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
-        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
-    $nav = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-    # aba normal, no Chrome de sempre: a disponibilidade marcada fica guardada nele, então tudo tem que abrir no mesmo lugar
-    if ($nav) { Start-Process $nav -ArgumentList $url } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
+    # modo quiosque = tela cheia de verdade (o --start-fullscreen não funciona em janela de app). Para fechar: Alt+F4 ou o botão que desce do topo
+    if ($nav -like '*chrome.exe') {
+        Start-Process $nav -ArgumentList @("--app=$url", '--kiosk', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
+    } elseif ($nav) {
+        Start-Process $nav -ArgumentList @('--kiosk', $url, '--edge-kiosk-type=fullscreen', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
+    } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
     # a abertura termina (o navegador abre por trás dela)
     Animar 4.2
     if ($tela) { try { $tela.Close() } catch {} }
 }
+# processo principal da janela em tela cheia (o Chrome/Edge dela usa o perfil próprio)
+function Janela { Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } }
 
 # já está rodando? se for este mesmo Imóveis 3D, só abre a janela.
 # se for um servidor velho (de uma pasta apagada ou de outra versão), desliga ele e sobe este
@@ -161,16 +170,52 @@ $l.Start()
 Abrir-Janela
 
 # as páginas abertas avisam a cada 20 s (/__vivo) e quando saem (/__saiu). Sem nenhum aviso, o programa se desliga:
-# 90 s depois da última página sair, ou 10 min se o aviso de saída não chegar. Conta voltas, não relógio: notebook dormindo não conta
-$voltas = 0; $limite = 1200
+# 10 s depois de o 3D sair (90 s se a tela de disponibilidade ainda estiver aberta), ou 10 min se o aviso de saída não chegar.
+# Conta voltas de meio segundo, não relógio: notebook dormindo não conta
+$voltas = 0; $limite = 1200; $telaDisp = [DateTime]::MinValue
 while ($l.IsListening) {
     $ar = $l.BeginGetContext($null, $null)
     while (-not $ar.AsyncWaitHandle.WaitOne(500)) { if (++$voltas -ge $limite) { $l.Stop(); exit } }
     $c = $l.EndGetContext($ar)
     $res = $c.Response
     try {
-        $rota = $c.Request.Url.AbsolutePath; $voltas = 0; $limite = if ($rota -eq '/__saiu') { 180 } else { 1200 }
-        if ($rota -eq '/__vivo' -or $rota -eq '/__saiu') { $res.StatusCode = 204; continue }
+        $rota = $c.Request.Url.AbsolutePath; $voltas = 0; $limite = 1200
+        if ($rota -like '/__*') {
+            $post = $c.Request.HttpMethod -eq 'POST'
+            # quem muda alguma coisa tem que ser uma página daqui (outro site aberto no Chrome não pode)
+            if ($post -and $c.Request.Headers['Origin'] -ne $url.TrimEnd('/')) { $res.StatusCode = 403; continue }
+            $res.StatusCode = 204; $res.Headers.Add('Cache-Control', 'no-store')
+            if ($rota -eq '/__vivo') { if ($c.Request.Url.Query -eq '?d') { $telaDisp = (Get-Date).AddSeconds(90) } }
+            elseif ($rota -eq '/__saiu' -and $post) {
+                if ($c.Request.Url.Query -eq '?d') { $telaDisp = [DateTime]::MinValue; $limite = 180 }
+                elseif ((Get-Date) -lt $telaDisp) { $limite = 180 } else { $limite = 20 }
+            }
+            elseif ($rota -eq '/__disp' -and $post) {
+                if ($c.Request.ContentLength64 -le 0 -or $c.Request.ContentLength64 -gt 2MB) { $res.StatusCode = 400; continue }
+                $rd = New-Object IO.StreamReader($c.Request.InputStream, [Text.Encoding]::UTF8); $tx = $rd.ReadToEnd()
+                try { $ok = $null -ne (ConvertFrom-Json $tx).dados } catch { $ok = $false }
+                if (-not $ok) { $res.StatusCode = 400; continue }
+                New-Item -ItemType Directory -Force (Split-Path $disp) | Out-Null
+                # grava ao lado e só depois troca: se faltar luz no meio, o anterior continua inteiro (e fica uma cópia .anterior)
+                [IO.File]::WriteAllText("$disp.novo", $tx); if (Test-Path $disp) { Copy-Item $disp "$disp.anterior" -Force }; Move-Item "$disp.novo" $disp -Force
+            }
+            elseif ($rota -eq '/__disp') {
+                if (Test-Path $disp) { $b = [IO.File]::ReadAllBytes($disp); $res.StatusCode = 200; $res.ContentType = 'application/json; charset=utf-8'; $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) }
+            }
+            elseif ($rota -eq '/__editar' -and $post) { if ($nav) { Start-Process $nav -ArgumentList ($url + 'disponibilidade.html') } else { Start-Process ($url + 'disponibilidade.html') } }
+            elseif ($rota -eq '/__abrir' -and $post) {
+                # já está aberto? traz para a frente em vez de abrir outro
+                $j = Janela | Where-Object { $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
+                if (-not $j -or -not (New-Object -ComObject WScript.Shell).AppActivate([int]$j.ProcessId)) { Abrir-Janela }
+            }
+            elseif ($rota -eq '/__fechar' -and $post) {   # botão Fechar do topo: fecha a tela cheia; só segue ligado se a disponibilidade estiver aberta
+                $res.Close(); Janela | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                if ((Get-Date) -ge $telaDisp) { $l.Stop(); break }
+                $limite = 180
+            }
+            else { $res.StatusCode = 404 }
+            continue
+        }
         $rel = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath).TrimStart('/') -replace '/', '\'
         $arq = [IO.Path]::GetFullPath((Join-Path $raiz $rel))
         if (-not $arq.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) { $res.StatusCode = 403; $res.Close(); continue }
