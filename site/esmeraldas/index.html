@@ -93,12 +93,6 @@ h1 small{display:block;font-weight:400;font-size:13px;opacity:.85}
 .poi strong{font-weight:800}.poi em{font-style:normal;color:var(--c);font-weight:700;font-size:11.5px}.poi small{color:#55695e;font-size:11.5px;white-space:normal;min-width:190px;max-width:250px}
 .views .vt{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px!important;font-weight:800;color:var(--g)!important;background:#fff!important;border:1.5px solid #0a6b3b!important;border-radius:999px!important;padding:6px 18px!important;min-height:40px!important;margin:2px;box-shadow:0 2px 6px #0a6b3b33}.views .vt:hover{background:#0a6b3b!important;color:#fff!important}.views .vt span{font-size:12px}
 .views .vt span{transition:transform .2s}.views.min .vt span{transform:rotate(-90deg)}.views.min button[data-v],.views.min button[data-so]{display:none}.views button[data-so]{border-top:1px solid #0001!important;margin-top:3px;border-radius:0 0 12px 12px}
-.sc{margin:8px 0 4px}.sct{display:block;font-size:13.5px;margin:4px 0 2px}
-.scr{display:grid;grid-template-columns:1fr 74px 34px;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #eef2ef}
-.scd{display:flex;flex-direction:column;font-weight:700;font-size:13px;position:relative;padding-left:23px;line-height:1.2}.scd svg{position:absolute;left:0;top:0;width:18px;height:18px}.scd small{font-weight:400;color:#55695e;font-size:11px}
-.scb{display:flex;height:11px;border-radius:6px;background:#eef2ef;overflow:hidden}.scb i{display:block;height:100%}
-.scv{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
-.scl{display:flex;gap:12px;font-size:12px;color:#55695e;margin-top:6px}.scl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .hhead{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 2px;user-select:none}.hhead b{font-size:18px;font-variant-numeric:tabular-nums;color:#b8650a}
 .hrow{display:flex;align-items:center;gap:6px;user-select:none}.hrow input{flex:1;min-width:0;accent-color:#f59a1b;width:auto!important;height:24px!important;cursor:pointer;touch-action:none;margin:0}
 .hrow button{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid #f2c27a;background:#fff8ec;color:#b8650a;font-weight:800;font-size:15px;cursor:pointer;line-height:1;padding:0}.hrow button:hover{background:#ffeccc}
@@ -1188,20 +1182,26 @@ const ORI=(()=>{const TK=k=>TOWERS.find(t=>t.k===k);
     return{pl,fx:+fx,fy:+fy,n}}})();
 const tourURL=u=>{const o=ORI(u),T=TOWERS.find(t=>t.k===u.k),lab=XC.torreNome(T)+' · '+(u.f===0?'Térreo':u.f+'º andar')+' · Apto '+nome(u);if(!o)return null;return TOUR+'?apto='+o.pl+'&fx='+o.fx+'&fy='+o.fy+'&n='+o.n+'&t='+encodeURIComponent(lab)};
 const KIND=u=>{const t=tipo(u)[0];return/privativa/.test(t)?'priv':/varanda/.test(t)?'var':'tipo'};
-/* ---------- gráfico do sol ---------- */
-const DIRA={norte:0,nordeste:45,leste:90,sudeste:135,sul:180,sudoeste:225,oeste:270,noroeste:315};
-function solChart(us,title){const g={};for(const u of us){const k=u.sol.dirs.join(' e ');(g[k]=g[k]||{us:[],fin:new Set()}).us.push(u);g[k].fin.add(u.p)}
-  const rows=Object.entries(g).map(([k,v])=>{let p=0,a=0;for(const u of v.us){const mp=u.sol.pct.reduce((s,x)=>s+x,0)/12,ma=u.sol.pct.reduce((s,x,i)=>s+x*u.sol.aft[i],0)/12;p+=mp;a+=ma}p/=v.us.length;a/=v.us.length;
-    const cls=Object.entries(v.us.reduce((o,u)=>(o[u.sol.cls]=(o[u.sol.cls]||0)+1,o),{})).sort((x,y)=>y[1]-x[1])[0][0];return{k,p,a,m:p-a,cls,fin:[...v.fin].sort((x,y)=>x-y),n:v.us.length,dir:DIRA[v.us[0].sol.dirs[0]]||0}}).sort((x,y)=>y.a-x.a);
-  const mx=Math.max(1,...rows.map(r=>r.p));
-  return`<div class="sc">${title?`<b class="sct">${title}</b>`:''}${rows.map(r=>`<div class="scr"><span class="scd"><svg viewBox="0 0 20 20" style="transform:rotate(${r.dir}deg)"><path d="M10 2l4 9h-3v7H9v-7H6z" fill="${SOLC[r.cls][1]}"/></svg>${r.k[0].toUpperCase()+r.k.slice(1)}<small>${title!==null&&r.fin.length<=12&&us.length<=24*FLOORS?'finais '+r.fin.map(f=>String(f).padStart(2,'0')).join(', '):r.n+' aptos'}</small></span>
-     <span class="scb"><i style="width:${r.m/mx*100}%;background:#e9b949"></i><i style="width:${r.a/mx*100}%;background:#e5484d"></i></span><b class="scv">${Math.round(r.p)}%</b></div>`).join('')}</div>`}
-function solPanel2(){const us=UNITS.filter(u=>u.cd===F.cd&&(!F.torre||u.t===F.torre)&&u.f===Math.min(5,FLOORS-1));const cnt={tarde:0,tardeP:0,manha:0,pouco:0};for(const u of UNITS)if(u.cd===F.cd&&(!F.torre||u.t===F.torre))cnt[u.sol.cls]++;
+/* ---------- lado do sol: legenda e círculo no chão (amarelo = manhã, vermelho = tarde) ---------- */
+let anel=null,anelCd=null;
+function etiqueta(txt,cor,h){const c=document.createElement('canvas'),x=c.getContext('2d'),f='600 44px Figtree,system-ui,sans-serif';x.font=f;const w=Math.ceil(x.measureText(txt).width)+120;c.width=w;c.height=84;
+  x.font=f;x.fillStyle='rgba(255,255,255,.97)';x.beginPath();x.arc(42,42,40,Math.PI/2,Math.PI*1.5);x.arc(w-42,42,40,-Math.PI/2,Math.PI/2);x.fill();x.fillStyle=cor;x.beginPath();x.arc(46,42,18,0,7);x.fill();x.fillStyle='#10241a';x.textBaseline='middle';x.fillText(txt,80,45);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true,toneMapped:false}));s.renderOrder=99;s.scale.set(h*w/84,h,1);return s}
+function circulo(){const on=$('fCirc').checked;if(anel&&anelCd===F.cd){anel.visible=on;return}
+  if(!on){if(anel)anel.visible=false;return}
+  if(anel){S.remove(anel);anel.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}})}
+  anel=new THREE.Group();anelCd=F.cd;S.add(anel);
+  const us=UNITS.filter(u=>u.cd===F.cd),xs=us.map(u=>u.c.x),zs=us.map(u=>u.c.z),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2,r=Math.max(...us.map(u=>Math.hypot(u.c.x-cx,u.c.z-cz)))+14,N=60;
+  const dir=A=>new THREE.Vector3().addScaledVector(NORTH,Math.cos(A)).addScaledVector(EAST,Math.sin(A)).normalize();
+  for(const [A,cor,txt] of [[Math.PI/2,SOLC.manha[1],'Sol da manhã'],[-Math.PI/2,SOLC.tarde[1],'Sol da tarde']]){const p=[],ix=[];
+    for(let k=0;k<=N;k++){const v=dir(A+Math.PI*.88*(k/N-.5));p.push(cx+v.x*r,1.6,cz+v.z*r,cx+v.x*(r+10),1.6,cz+v.z*(r+10));if(k<N)ix.push(2*k,2*k+1,2*k+2,2*k+1,2*k+3,2*k+2)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:cor,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false,toneMapped:false}));m.renderOrder=6;m.userData.semCorte=1;
+    const v=dir(A),e=etiqueta(txt,cor,Math.max(7,r*.085));e.position.set(cx+v.x*(r+5),12,cz+v.z*(r+5));anel.add(m,e)}}
+function solPanel2(){const cnt={tarde:0,tardeP:0,manha:0,pouco:0};for(const u of UNITS)if(u.cd===F.cd&&(!F.torre||u.t===F.torre))cnt[u.sol.cls]++;
   $('solLeg').innerHTML=Object.entries(SOLC).map(([k,[n,c]])=>`<div><i style="background:${c}"></i>${n}<b>${cnt[k]}</b></div>`).join('');
-  const ts=[...new Set(us.map(u=>u.k))];let h='';
-  if(ts.length<=2)for(const k of ts){const T=TOWERS.find(t=>t.k===k);h+=solChart(us.filter(u=>u.k===k),XC.torreNome(T))}else h=solChart(us,null);
-  $('solT').innerHTML=`<div class="scl"><span><i style="background:#e9b949"></i>sol da manhã</span><span><i style="background:#e5484d"></i>sol da tarde</span></div>${h}
-   <p class="note">A barra mostra quanto do dia a fachada recebe sol direto, na média do ano. Vermelho é a parte da tarde (mais quente). Clique num apartamento para ver mês a mês.</p>`}
+  if(!$('fCirc')){$('solT').innerHTML='<label><input type="checkbox" id="fCirc">Mostrar o lado do sol no chão</label>';$('fCirc').onchange=()=>{circulo();NR()}}/* abre sempre desligado */
+  circulo()}
 /* ---------- memória: tudo volta como a pessoa deixou ---------- */
 const SK='imoveis3d-'+XC.chave;let loading=false;
 function save(){if(loading)return;try{localStorage.setItem(SK,JSON.stringify({sv:2,F,mes,hora,poiCat,ruas:$('fRuas').checked,casas:$('fCasas').checked,view:curView,vmin:$('views').classList.contains('min'),
@@ -1311,7 +1311,7 @@ setTimeout(()=>{try{
   let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
   const N=120,SEG=18,PATH=340,ST=[];for(let i=0;i<N;i++)ST.push({a:(rnd()-.5)*300,h:rnd(),len:22+rnd()*22,ph:rnd()*(PATH+60),sp:.85+rnd()*.3,amp:.5+rnd(),lam:60+rnd()*50,w:.22+rnd()*.14,fq:rnd()*6});
   const pos=new Float32Array(N*SEG*18),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  const M=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide}));M.frustumCulled=false;M.renderOrder=5;S.add(M);
+  const M=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide}));M.frustumCulled=false;M.renderOrder=5;M.userData.semCorte=1;/* o corte do 'Só o condomínio' não vale para o círculo e o vento */S.add(M);
   const up=new THREE.Vector3(0,1,0);let key='',c={x:0,z:0},H=40,t0=performance.now();
   const legenda=()=>{const cnt={frente:0,lado:0,costas:0};for(const u of UNITS)if(u.vento&&u.cd===F.cd&&(!F.torre||u.t===F.torre))cnt[u.vento]++;
     document.getElementById('ventoLeg').innerHTML=Object.entries(VC).map(([k,[n,cor]])=>`<div><i style="background:${cor}"></i>${n}<b>${cnt[k]}</b></div>`).join('')};
@@ -1429,7 +1429,7 @@ let SO=false;function soCond(on){SO=on;$('vSo').setAttribute('aria-pressed',on);
 window.soClip=()=>{const A=W(55,15),B=W(55,557),Cm=W(400,300);let nx=-(B.z-A.z),nz=B.x-A.x;const l=Math.hypot(nx,nz);nx/=l;nz/=l;
   if((Cm.x-A.x)*nx+(Cm.z-A.z)*nz<0){nx=-nx;nz=-nz}if(F.cd==='dia'){nx=-nx;nz=-nz}
   const P=new THREE.Plane(new THREE.Vector3(nx,0,nz),-(nx*A.x+nz*A.z)+.8),on=SO;R.localClippingEnabled=true;
-  S.traverse(o=>{if(!o.isMesh||!o.material)return;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();if(!o.isInstancedMesh&&g.boundingSphere.radius>600)return;
+  S.traverse(o=>{if(!o.isMesh||!o.material||o.userData.semCorte)return;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();if(!o.isInstancedMesh&&g.boundingSphere.radius>600)return;
     for(const m of [].concat(o.material)){const had=!!m.clippingPlanes&&m.clippingPlanes.length;m.clippingPlanes=on?[P]:[];m.clipShadows=true;if(had!==on)m.needsUpdate=true}});
   /* as varandas das torres (grupos refeitos a cada seleção) não respeitavam o corte: esconde as do outro condomínio pela posição */
   S.traverse(o=>{if(!o.userData||!o.userData.varanda)return;/* só as varandas: as casas também usam userData.vi */const c=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());o.visible=!on||P.distanceToPoint(c)>=0});NRS()};
