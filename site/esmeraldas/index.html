@@ -124,6 +124,7 @@ h1 small{display:block;font-weight:400;font-size:13px;opacity:.85}
   <div class="seg cseg" id="segCond" hidden style="display:none"><button data-c="esm" aria-pressed="true">Esmeraldas</button><button data-c="dia">Diamantes</button></div>
   <details open><summary>Disponibilidade</summary>
   <div class="leg" id="leg"></div>
+  <a href="../disponibilidade.html" target="_blank" style="display:inline-block;margin-top:6px;font-size:13px;color:#0a6b3b">Editar disponibilidade</a>
   </details>
   <details open><summary>Lado do sol</summary>
   <div class="solleg" id="solLeg"></div>
@@ -254,12 +255,17 @@ function llToLocal(lat,lon){const [la0,lo0]=CONDO_LATLON,rad=Math.PI/180,n=(lat-
 function haversine(lat,lon){const [la0,lo0]=CONDO_LATLON,rad=Math.PI/180,dla=(lat-la0)*rad,dlo=(lon-lo0)*rad,a=Math.sin(dla/2)**2+Math.cos(la0*rad)*Math.cos(lat*rad)*Math.sin(dlo/2)**2;return 2*R_EARTH*Math.asin(Math.sqrt(a))}
 const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 /* ---------- disponibilidade (exemplo determinístico) ---------- */
-const ST={d:['Disponível','#1fd39a'],r:['Reservado','#f2a93b'],v:['Vendido','#b9bec5']};
-/* cor da seleção conforme a disponibilidade */const SELC=u=>({d:0x1fa34a,r:0xe8891c,v:0x4a4d50})[u.s]||0x1fa34a;
+const ST={d:['Disponível','#1fd39a'],r:['Reservado','#f2a93b'],v:['Vendido','#b9bec5'],n:['Sem marcação','#ffffff']};
+/* cor da seleção conforme a disponibilidade */const SELC=u=>({d:0x1fa34a,r:0xe8891c,v:0x4a4d50})[u.s]||0x1769e0;
 const UNITS=[];
-for(const T of TOWERS)for(let f=0;f<T.fl;f++)for(let p=1;p<=12;p++){const r=Math.sin(((T.n+(T.cd==='dia'?7:0))*977+f*131+p*17)*12.9898)*43758.5453,v=r-Math.floor(r);UNITS.push({k:T.k,cd:T.cd,t:T.n,f,p,s:v<.3?'d':v<.38?'r':'v'})}
+for(const T of TOWERS)for(let f=0;f<T.fl;f++)for(let p=1;p<=12;p++){const r=Math.sin(((T.n+(T.cd==='dia'?7:0))*977+f*131+p*17)*12.9898)*43758.5453,v=r-Math.floor(r);UNITS.push({k:T.k,cd:T.cd,t:T.n,f,p,s:'n'})}
 const num=u=>String(u.f*100+u.p).padStart(u.f?3:3,'0').replace(/^(\d)(\d\d)$/,'$1$2');
 const nome=u=>u.cd==='dia'?String((u.f+1)*100+u.p):(u.f===0?'0':'')+(u.f*100+u.p).toString().padStart(u.f===0?2:3,'0');
+/* ---------- disponibilidade marcada na tela disponibilidade.html (nome e código FIXOS entre versões) ---------- */
+const DISPCOD=u=>({esm:'esmeraldas-T',dia:'diamantes-T',tz:'terrazzo-B',ru:'rubi-T'})[u.cd]+String(u.t).padStart(2,'0')+'-'+nome(u);
+const lerDisp=()=>{let d={},m=false;try{d=(JSON.parse(localStorage.getItem('imoveis3d-disponibilidade-v1'))||{}).dados||{}}catch(e){}
+  for(const u of UNITS){const s=d[DISPCOD(u)],z=s==='d'||s==='r'||s==='v'?s:'n';if(u.s!==z){u.s=z;m=true}}return m};lerDisp();
+{const v=()=>{if(document.hidden||!lerDisp())return;paint();if(SEL&&$('card').classList.contains('open'))openCard(SEL)};document.addEventListener('visibilitychange',v);addEventListener('focus',v);addEventListener('storage',v)}
 const tipo=u=>u.cd==='dia'?(k=>k==='priv'?['2 quartos com área privativa','área privativa de 25,63 a 53,62 m²',null]:k==='var'?['2 quartos com varanda','43,32 ou 43,66 m²',null]:['2 quartos','37,47 a 43,66 m²',null])(XC.kindEsm?XC.kindEsm(u):u.f===0&&XC.quintal(TW(u),u.p)?'priv':u.p===4&&u.f>0?'var':'tipo'):(k=>k==='priv'?['2 quartos com área privativa','37,47 m² + jardim','007']:k==='var'?['2 quartos com varanda','~43,5 m²','507']:['2 quartos','~37,5 m²','511'])(XC.kindEsm?XC.kindEsm(u):u.f===0?'priv':u.p===7?'var':'tipo');/* Esmeraldas: tipo pelo modelo (varanda/área privativa de verdade) */
 /* ---------- cena ---------- */
 const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:devicePixelRatio<1.5,powerPreference:'high-performance'});window.__R=R;
@@ -611,7 +617,7 @@ const XC={chave:'esmeraldas',
     else{const p=W(240,219),q=W(400,219);fly({x:q.x,y:2,z:q.z},Math.atan2(p.x-q.x,p.z-q.z),.07,Math.hypot(p.x-q.x,p.z-q.z))}}};
 /* torres do Esmeraldas com a fachada montada pelas plantas do book (artefato "Torres"): sem as varandas antigas e com áreas privativas próprias */
 XC.fachadaNova=k=>/^(esm|dia)/.test(String(k));
-{let FM=null;XC.pularQuintal=(a0,a1)=>{if(!FM){FM=[];for(const T of TOWERS){if(T.cd!=='esm'&&T.cd!=='dia')continue;for(const [p,r0] of Object.entries(T.u)){const sd=XC.quintal(T,+p);if(!sd)continue;const r=[Math.min(r0[0],r0[2]),Math.min(r0[1],r0[3]),Math.max(r0[0],r0[2]),Math.max(r0[1],r0[3])];FM.push(W((r[0]+r[2])/2,sd==='N'?r[1]:r[3]))}}}
+{let FM=null;XC.pularQuintal=(a0,a1)=>{if(!FM){FM=[];for(const T of TOWERS){if(T.cd!=='esm'&&T.cd!=='dia')continue;for(const [p,r0] of Object.entries(T.u)){const sd=XC.quintal(T,+p);if(!sd)continue;const r=[Math.min(r0[0],r0[2]),Math.min(r0[1],r0[3]),Math.max(r0[0],r0[2]),Math.max(r0[1],r0[3])];FM.push(sd==='E'?W(r[2],(r[1]+r[3])/2):W((r[0]+r[2])/2,sd==='N'?r[1]:r[3]))}}}
   const m={x:(a0.x+a1.x)/2,z:(a0.z+a1.z)/2};return FM.some(q=>Math.hypot(q.x-m.x,q.z-m.z)<4)}}
 XC.depois=function(){
 /* mesma claridade das unidades (que têm brilho próprio de 35% da cor) */const LUZ=m=>{m.emissive=m.color.clone().multiplyScalar(1.4);return m};
@@ -774,7 +780,7 @@ XC.depois=function(){
      const marca=u=>marcaN(u?[[u,SELC(u)]]:[]);
      {const p0=paint;paint=function(){const r=p0.apply(this,arguments);try{const cor=F.cores||F.sol||F.tipos.length>0;/* a pintura fica: o destaque vai por cima */
          const list=[];if(cor)for(const u of UNITS){if(u.cd!==F.cd||!ESM.some(t=>t.k===u.k)||u===SEL)continue;if(F.torre&&u.t!==F.torre)continue;if(F.andar>=0&&u.f!==F.andar)continue;
-           const c=F.tipos.length?(u.s==='d'&&F.tipos.includes(X.KIND(u))?ST.d[1]:null):F.sol?SOLC[u.sol.cls][1]:ST[u.s][1];if(c)list.push([u,c])}
+           const c=F.tipos.length?(u.s==='d'&&F.tipos.includes(X.KIND(u))?ST.d[1]:null):F.sol?SOLC[u.sol.cls][1]:u.s==='n'?null:ST[u.s][1];if(c)list.push([u,c])}
          if(SEL&&ESM.some(t=>t.k===SEL.k))list.push([SEL,SELC(SEL)]);marcaN(list)}catch(e){console.warn(e)}return r}}
      window.__marca=(k,f,p)=>marca(UNITS.find(u=>u.k===k&&u.f===f&&u.p===p));window.__hl=()=>hl.length;
      /* áreas privativas do térreo (mesmas do Imóveis 3D: muro de 1,5 m na linha do book) com uma porta de vidro do apartamento para cada uma */
@@ -784,13 +790,13 @@ XC.depois=function(){
        const caixa=(arr,p,q,h,t,y0)=>{const L=Math.hypot(q.x-p.x,q.z-p.z),g=new THREE.BoxGeometry(L,h,t);g.rotateY(-Math.atan2(q.z-p.z,q.x-p.x));g.translate((p.x+q.x)/2,y0+h/2,(p.z+q.z)/2);arr.push(g)};
        const malha=(arr,m)=>{const o=new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(arr),m);o.castShadow=o.receiveShadow=true;o.userData.fica=1;S.add(o);return o};
        const yk=window.__yok||[];
-       for(const T of ESM){const T0=TOWERS.find(t=>t.k===T.k);for(const [p,r0x] of Object.entries(T.u)){const sd=XC.quintal(T,+p);if(!sd)continue;const r0=T0.u[p],r=[Math.min(r0[0],r0[2]),Math.min(r0[1],r0[3]),Math.max(r0[0],r0[2]),Math.max(r0[1],r0[3])],fy=sd==='N'?r[1]:r[3],M=W((r[0]+r[2])/2,fy);
+       for(const T of ESM){const T0=TOWERS.find(t=>t.k===T.k);for(const [p,r0x] of Object.entries(T.u)){const sd=XC.quintal(T,+p);if(!sd)continue;const r0=T0.u[p],r=[Math.min(r0[0],r0[2]),Math.min(r0[1],r0[3]),Math.max(r0[0],r0[2]),Math.max(r0[1],r0[3])],fy=sd==='N'?r[1]:r[3],M=sd==='E'?W(r[2],(r[1]+r[3])/2):W((r[0]+r[2])/2,fy);/* 101 do Diamantes: jardim na ponta leste */
          let y=null,bd=4;for(const c of yk){const m={x:(c[0].x+c[1].x)/2,z:(c[0].z+c[1].z)/2},d=Math.hypot(m.x-M.x,m.z-M.z);if(d<bd){bd=d;y=c}}if(!y)continue;
          const [a0,a1,n,dd,b0,b1]=y,B0=b0||MV(a0,n,dd),B1=b1||MV(a1,n,dd),L=Math.hypot(a1.x-a0.x,a1.z-a0.z),u={x:(a1.x-a0.x)/L,z:(a1.z-a0.z)/L};
          /* piso */const sh=new THREE.Shape([a0,a1,B1,B0].map(q=>new THREE.Vector2(q.x,-q.z))),pg=new THREE.ExtrudeGeometry(sh,{depth:.2,bevelEnabled:false});pg.rotateX(-Math.PI/2);const piso=malha([pg],mPiso.clone());
          const W1=[],W2=[];for(const [P,Q] of [[a0,B0],[B0,B1],[B1,a1]]){caixa(W1,P,Q,1.5,.16,0);caixa(W2,P,Q,.06,.22,1.5)}const muro=malha(W1,mMuro.clone());malha(W2,mTopo);
          /* porta: na varanda do apto (2 do meio) ou no lugar da janela da sala (ponta) */
-         const v=vars.find(v=>v.t===T.k&&donoDe(T,v)===+p);let dx;if(T.k==='dia-2')dx=null;else if(v)dx=(v.x0+v.x1)/2;else{const cs=cols.filter(c=>c.t===T.k&&c.ax==='y'&&donoDe(T,c)===+p);const cx=(r[0]+r[2])/2;cs.sort((a,b)=>Math.abs(a.x-cx)-Math.abs(b.x-cx));dx=cs.length?cs[0].x:cx}
+         const v=vars.find(v=>v.t===T.k&&donoDe(T,v)===+p);let dx;if(T.k==='dia-2'||sd==='E')dx=null;else if(v)dx=(v.x0+v.x1)/2;else{const cs=cols.filter(c=>c.t===T.k&&c.ax==='y'&&donoDe(T,c)===+p);const cx=(r[0]+r[2])/2;cs.sort((a,b)=>Math.abs(a.x-cx)-Math.abs(b.x-cx));dx=cs.length?cs[0].x:cx}
          const D=dx==null?null:(v?Wf(dx,v.fy):W(dx,fy)),t=D?Math.max(.9,Math.min(L-.9,(D.x-a0.x)*u.x+(D.z-a0.z)*u.z)):L/2,c=MV(MV(a0,u,t),n,.12),ry=-Math.atan2(u.z,u.x),PB=[],PV=[];
          const bx=(arr,w,h,d,x,y0,z)=>{const g=new THREE.BoxGeometry(w,h,d);g.rotateY(ry);g.translate(x,y0+h/2,z);arr.push(g)};
          bx(PB,1.6,2.45,.1,c.x,.2,c.z);bx(PV,1.4,2.25,.12,c.x,.25,c.z);bx(PB,.05,2.25,.13,c.x,.25,c.z);malha(PB,mBr);malha(PV,mVd);
@@ -798,7 +804,7 @@ XC.depois=function(){
      window.__yd2=()=>Object.keys(YD).length;
      /* tipo de cada apto pelo modelo: varanda que avança atrás dele (1º andar para cima) ou área privativa no térreo; o resto é o tipo padrão */
      {const KM=new Map();for(const T of ESM)for(const p of Object.keys(T.u)){const temV=vars.some(v=>v.t===T.k&&donoDe(T,v)===+p);KM.set(T.k+'|'+p,temV)}
-      XC.kindEsm=u=>u.f===0?(YD[u.k+'|'+u.p]?'priv':'tipo'):(KM.get(u.k+'|'+u.p)?'var':'tipo')}
+      XC.kindEsm=u=>u.f===0?(XC.quintal(TW(u),+u.p)?'priv':'tipo'):(KM.get(u.k+'|'+u.p)?'var':'tipo')}
      window.__U=()=>JSON.stringify(Object.entries(ESM[0].u).map(([k,r])=>[k,...r.map(Math.round)]));window.__LL=()=>cols.concat(vars).filter(i=>i.t==='esm-1').map(i=>[i.L,i.x0!=null?'V':i.ax,i.x0!=null?i.sy:i.sg,Math.round(i.x0!=null?i.x0:i.x),Math.round(i.x0!=null?i.fy:i.y),i.x1?Math.round(i.x1):'',i.fl?i.fl.length:i.nf].join(' ')).join('\n');window.__cl=()=>cols.map(c=>[c.t,Math.round(c.x-KC[c.t][0]),Math.round(c.y-KC[c.t][1]),c.ax,c.sg].join(" "));window.__twins=()=>cols.map((c,i)=>twin(i)).filter(x=>x<0).length;window.__janObjs=objs;window.__vobjs=vobjs;window.__cam=cam;window.__jan=cols.length}
     /* cor cinza e sem a textura de janelas: feito no material das unidades (só nas torres do Esmeraldas) */
     /* núcleo (escada/elevador) de cada torre, refeito aqui porque o original vem junto com as torres do Diamantes */
@@ -1180,7 +1186,7 @@ const ORI=(()=>{const TK=k=>TOWERS.find(t=>t.k===k);
     const su=XC.sig(T,u.p),sr=XC.sig(RT,rp),fx=fx0^(su.lado!==sr.lado),fy=fy0^(su.row!==sr.row);
     const px=fx?-J.x:J.x,py=fy?-J.y:J.y,n=Math.round(Math.atan2(px,-py)*180/Math.PI);
     return{pl,fx:+fx,fy:+fy,n}}})();
-const tourURL=u=>{const o=ORI(u),T=TOWERS.find(t=>t.k===u.k),lab=XC.torreNome(T)+' · '+(u.f===0?'Térreo':u.f+'º andar')+' · Apto '+nome(u);if(!o)return null;return TOUR+'?apto='+o.pl+'&fx='+o.fx+'&fy='+o.fy+'&n='+o.n+'&t='+encodeURIComponent(lab)};
+const tourURL=u=>{const o=ORI(u),T=TOWERS.find(t=>t.k===u.k),lab=XC.torreNome(T)+' · '+(u.f===0?'Térreo':u.f+(u.cd==='dia'?1:0)+'º andar')+' · Apto '+nome(u);if(!o)return null;return TOUR+'?apto='+o.pl+'&fx='+o.fx+'&fy='+o.fy+'&n='+o.n+'&t='+encodeURIComponent(lab)};
 const KIND=u=>{const t=tipo(u)[0];return/privativa/.test(t)?'priv':/varanda/.test(t)?'var':'tipo'};
 /* ---------- lado do sol: legenda e círculo no chão (amarelo = manhã, vermelho = tarde) ---------- */
 let anel=null,anelCd=null;
@@ -1429,11 +1435,14 @@ function torreSol(k){const T=TOWERS.find(t=>t.k===k),grp={};for(const p in T.u){
   const ord={tarde:0,tardeP:1,manha:2,pouco:3};return Object.entries(grp).map(([d,g])=>{const c=Object.entries(g.cls).sort((a,b)=>b[1]-a[1]||ord[a[0]]-ord[b[0]])[0][0];return{d,c,fin:g.fin.sort((a,b)=>a-b)}}).sort((a,b)=>ord[a.c]-ord[b.c])}
 /* ---------- cores e filtros ---------- */
 let F={tipos:[],sombra:true,cores:false,torre:0,andar:-1,sol:false,cd:new URLSearchParams(location.search).get('foco')==='diamantes'?'dia':'esm'};
-function paint(){const cnt={d:0,r:0,v:0};UNITS.forEach((u,i)=>{if(u.cd===F.cd)cnt[u.s]++;let c=F.sol?SOLC[u.sol.cls][1]:F.cores?ST[u.s][1]:F.sombra?'#f4f2ee':X.NEUT(u),show=true;if(F.tipos.length&&u.cd===F.cd){const ok=u.s==='d'&&F.tipos.includes(X.KIND(u));c=ok?ST.d[1]:'#f4f2ee';if(!ok)show=false}
+/* Diamantes: o térreo já é 1xx (book: apto 104 com área privativa), então o andar de cima é o 2º */
+const nAndar=(cd,f)=>f+(cd==='dia'?1:0);let andCd=null;
+function listaAndares(){if(andCd===F.cd)return;andCd=F.cd;const n=TOWERS.find(t=>t.cd===F.cd).fl;if(F.andar>=n)F.andar=-1;
+  $('fAndar').innerHTML='<option value="-1">Todos os andares</option><option value="0">Térreo</option>'+Array.from({length:n-1},(_,i)=>`<option value="${i+1}">${nAndar(F.cd,i+1)}º andar</option>`).join('');$('fAndar').value=String(F.andar)}
+function paint(){listaAndares();const cnt={d:0,r:0,v:0,n:0};UNITS.forEach((u,i)=>{if(u.cd===F.cd)cnt[u.s]++;let c=F.sol?SOLC[u.sol.cls][1]:F.cores?ST[u.s][1]:F.sombra?'#f4f2ee':X.NEUT(u),show=true;if(F.tipos.length&&u.cd===F.cd){const ok=u.s==='d'&&F.tipos.includes(X.KIND(u));c=ok?ST.d[1]:'#f4f2ee';if(!ok)show=false}
     if(u.cd!==F.cd)show=false;if(F.torre&&u.t!==F.torre)show=false;if(F.andar>=0&&u.f!==F.andar)show=false;
     tmpC.set(u.cd!==F.cd?'#e6e1d6':c).convertSRGBToLinear();if(!show&&u.cd===F.cd)tmpC.lerp(new THREE.Color(0xffffff),.82);if(u===SEL)tmpC.set(SELC(u)).convertSRGBToLinear();IM.setColorAt(i,tmpC)});
-  IM.instanceColor.needsUpdate=true;X.solPanel2();$('leg').innerHTML=Object.entries(ST).map(([k,[n,c]])=>`<div><i style="background:${c}"></i>${n}<b>${cnt[k]}</b></div>`).join('')+`<div style="border-top:1px solid #e3e8e5;padding-top:6px">Total<b>${cnt.d+cnt.r+cnt.v}</b></div>`;NR()}
-$('fAndar').innerHTML='<option value="-1">Todos os andares</option><option value="0">Térreo</option>'+Array.from({length:FLOORS-1},(_,i)=>`<option value="${i+1}">${i+1}º andar</option>`).join('');
+  IM.instanceColor.needsUpdate=true;X.solPanel2();$('leg').innerHTML=Object.entries(ST).map(([k,[n,c]])=>`<div><i style="background:${c}${k==='n'?';box-shadow:inset 0 0 0 1.5px #b4c2ba':''}"></i>${n}<b>${cnt[k]}</b></div>`).join('')+`<div style="border-top:1px solid #e3e8e5;padding-top:6px">Total<b>${cnt.d+cnt.r+cnt.v+cnt.n}</b></div>`;NR()}
 $('fCores').onchange=e=>{F.cores=e.target.checked;paint()};$('fAndar').onchange=e=>{F.andar=+e.target.value;paint()};
 $('segTorre').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.torre=+b.dataset.t;for(const x of $('segTorre').children)x.setAttribute('aria-pressed',x===b);paint()};
 $('fRuas').onchange=()=>{for(const L of CITY.labels){L.on=false;L.el.style.display='none'}NR()};
@@ -1449,14 +1458,14 @@ function solPanel(){const cnt={tarde:0,tardeP:0,manha:0,pouco:0};for(const u of 
    '<p class="note">Escolha a torre em Filtros para ver só ela. Clique num apartamento para ver em quais meses ele pega mais sol.</p>'}
 /* ---------- cartão do apartamento ---------- */
 let SEL=null;
-function openCard(u){if(u.cd!==F.cd)setCond(u.cd,false);closeUp=false;SEL=u;paint();const [tp,ar,tour]=tipo(u),[sn,sc]=ST[u.s];
+function openCard(u){if(u.cd!==F.cd)setCond(u.cd,false);closeUp=false;SEL=u;paint();const [tp,ar,tour]=tipo(u),[sn,sc]=u.s==='n'?['Sem marcação','#9fb0a6']:ST[u.s];
   $('cardBody').innerHTML=`<div class="cn">${COND[u.cd].nome}</div><h3>Torre 0${u.t} · Apto ${nome(u)}</h3><span class="st" style="background:${sc}33;color:#10241a">${sn}</span>
   <button class="solb" id="solB" style="--sc:${SOLC[u.sol.cls][1]}"><i></i>${SOLC[u.sol.cls][0]}<span>ver meses ›</span></button>
   <div class="solx" id="solX" hidden><p>Fachada voltada para ${u.sol.dirs.join(' e ')}. ${SOLC[u.sol.cls][2]}</p>
    <p><b>Mais sol:</b> ${mesesTxt(u.sol.meses)}.</p>
    <div class="mbars">${u.sol.mm.map((v,m)=>`<button data-m="${m}" data-tip="${MESN[m][0].toUpperCase()+MESN[m].slice(1)}: ${u.sol.pct[m]<8?'quase sem sol direto na fachada':'sol direto na fachada em '+u.sol.pct[m]+'% do dia'+(u.sol.aft[m]>.75?', quase todo à tarde':u.sol.aft[m]<.25?', quase todo de manhã':', manhã e tarde')}"><i style="height:${Math.max(6,Math.round(v/Math.max(...u.sol.mm)*100))}%;background:${u.sol.meses.includes(m)?SOLC[u.sol.cls][1]:'#c9d3cc'}"></i><span>${SOLM[m]}</span></button>`).join('')}</div>
    <p class="note">Clique num mês para ver o sol batendo no prédio.</p></div>
-  <dl><dt>Andar</dt><dd>${u.f?u.f+'º andar':'Térreo'}</dd><dt>Tipo</dt><dd>${tp}</dd><dt>Área</dt><dd>${ar}</dd><dt>Posição</dt><dd>Final ${String(u.p).padStart(2,'0')}</dd></dl>
+  <dl><dt>Andar</dt><dd>${u.f?nAndar(u.cd,u.f)+'º andar':'Térreo'}</dd><dt>Tipo</dt><dd>${tp}</dd><dt>Área</dt><dd>${ar}</dd><dt>Posição</dt><dd>Final ${String(u.p).padStart(2,'0')}</dd></dl>
   <div class="row">${tour&&u.s!=='v'?`<a class="btn" href="${X.tourURL(u)||TOUR+'?apto='+tour}">Ver por dentro</a>`:''}<button class="btn ghost" id="goUnit">Ver de perto</button></div>`;
   $('card').classList.add('open');$('solB').onclick=()=>{const x=$('solX');x.hidden=!x.hidden;$('solB').classList.toggle('on',!x.hidden)};
   {const mb=$('solX').querySelector('.mbars'),tp=$('tip');mb.onmousemove=e=>{const b=e.target.closest('button');if(!b){tp.hidden=true;return}tp.textContent=b.dataset.tip;tp.hidden=false;tp.style.left=e.clientX+14+'px';tp.style.top=e.clientY-34+'px'};mb.onmouseleave=()=>{tp.hidden=true}}
@@ -1545,15 +1554,6 @@ if(SAVED&&SAVED.view&&VIEWS[SAVED.view]&&!['aerea','cidade'].includes(SAVED.view
 requestAnimationFrame(loop);
 }
 </script>
-<div id="i3dZ" style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:360px;height:14px;z-index:99998;display:none"></div>
-<div id="i3dSair" style="position:fixed;top:0;left:50%;transform:translate(-50%,-120%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:99999;display:none;font:600 13px Figtree,system-ui,sans-serif;background:rgba(16,36,26,.85);border-radius:0 0 14px 14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3)"><button type="button" style="font:inherit;border:0;border-radius:999px;background:#fff;color:#10241a;padding:5px 14px;cursor:pointer">✕ Fechar o Imóveis 3D</button></div>
-<script>(()=>{if(location.port!=='8765')return;const z=document.getElementById('i3dZ'),b=document.getElementById('i3dSair');let t;z.style.display=b.style.display='block';
-const abre=()=>{clearTimeout(t);b.style.transform='translate(-50%,0)'},fecha=()=>{t=setTimeout(()=>b.style.transform='translate(-50%,-120%)',500)};
-z.onmouseenter=abre;b.onmouseenter=abre;b.onmouseleave=fecha;z.onmouseleave=fecha;
-b.querySelector('button').onclick=()=>{fecha();m.style.display='flex'};
-const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;background:rgba(10,24,17,.45);font-family:Figtree,system-ui,sans-serif';
-m.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px 24px 18px;min-width:300px;box-shadow:0 12px 40px rgba(0,0,0,.3);text-align:center"><div style="font:800 18px Figtree,system-ui,sans-serif;color:#10241a">Fechar o Imóveis 3D?</div><div style="display:flex;gap:10px;justify-content:center;margin-top:18px"><button data-a="n" style="font:600 14px Figtree,system-ui,sans-serif;border:1px solid #cfd8d3;background:#fff;color:#10241a;border-radius:999px;padding:8px 18px;cursor:pointer">Cancelar</button><button data-a="s" style="font:600 14px Figtree,system-ui,sans-serif;border:0;background:#0e6a40;color:#fff;border-radius:999px;padding:8px 18px;cursor:pointer">Fechar</button></div></div>';
-document.body.appendChild(m);m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(e.target===m||a==='n')m.style.display='none';if(a==='s'){fetch('/__fechar').catch(()=>{});setTimeout(()=>window.close(),300)}};
-addEventListener('keydown',e=>{if(e.key==='Escape')m.style.display='none'})})()</script>
+<script>if(location.port==='8765'){const v=()=>fetch('/__vivo').catch(()=>{});v();setInterval(v,20000);addEventListener('pagehide',()=>navigator.sendBeacon('/__saiu'))}</script>
 </body>
 </html>

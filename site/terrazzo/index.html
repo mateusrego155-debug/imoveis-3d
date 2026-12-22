@@ -124,6 +124,7 @@ h1 small{display:block;font-weight:400;font-size:13px;opacity:.85}
   <div class="seg cseg" id="segCond" hidden><button data-c="tz" aria-pressed="true">Terrazzo</button></div>
   <details open><summary>Disponibilidade</summary>
   <div class="leg" id="leg"></div>
+  <a href="../disponibilidade.html" target="_blank" style="display:inline-block;margin-top:6px;font-size:13px;color:#0a6b3b">Editar disponibilidade</a>
   </details>
   <details open><summary>Lado do sol</summary>
   <div class="solleg" id="solLeg"></div>
@@ -245,12 +246,17 @@ function llToLocal(lat,lon){const [la0,lo0]=CONDO_LATLON,rad=Math.PI/180,n=(lat-
 function haversine(lat,lon){const [la0,lo0]=CONDO_LATLON,rad=Math.PI/180,dla=(lat-la0)*rad,dlo=(lon-lo0)*rad,a=Math.sin(dla/2)**2+Math.cos(la0*rad)*Math.cos(lat*rad)*Math.sin(dlo/2)**2;return 2*R_EARTH*Math.asin(Math.sqrt(a))}
 const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 /* ---------- disponibilidade (exemplo determinístico) ---------- */
-const ST={d:['Disponível','#1fd39a'],r:['Reservado','#f2a93b'],v:['Vendido','#b9bec5']};
-/* cor da seleção conforme a disponibilidade */const SELC=u=>({d:0x1fa34a,r:0xe8891c,v:0x4a4d50})[u.s]||0x1fa34a;
+const ST={d:['Disponível','#1fd39a'],r:['Reservado','#f2a93b'],v:['Vendido','#b9bec5'],n:['Sem marcação','#ffffff']};
+/* cor da seleção conforme a disponibilidade */const SELC=u=>({d:0x1fa34a,r:0xe8891c,v:0x4a4d50})[u.s]||0x1769e0;
 const UNITS=[];
-for(const T of TOWERS)for(let f=0;f<T.fl;f++)for(const p of Object.keys(T.u).map(Number)){const r=Math.sin((T.n*977+f*131+p*17)*12.9898)*43758.5453,v=r-Math.floor(r);UNITS.push({k:T.k,cd:T.cd,t:T.n,f,p,s:v<.3?'d':v<.38?'r':'v'})}
+for(const T of TOWERS)for(let f=0;f<T.fl;f++)for(const p of Object.keys(T.u).map(Number)){const r=Math.sin((T.n*977+f*131+p*17)*12.9898)*43758.5453,v=r-Math.floor(r);UNITS.push({k:T.k,cd:T.cd,t:T.n,f,p,s:'n'})}
 const num=u=>String(u.f*100+u.p).padStart(u.f?3:3,'0').replace(/^(\d)(\d\d)$/,'$1$2');
 const nome=u=>String(u.f*100+u.p).padStart(3,'0');
+/* ---------- disponibilidade marcada na tela disponibilidade.html (nome e código FIXOS entre versões) ---------- */
+const DISPCOD=u=>({esm:'esmeraldas-T',dia:'diamantes-T',tz:'terrazzo-B',ru:'rubi-T'})[u.cd]+String(u.t).padStart(2,'0')+'-'+nome(u);
+const lerDisp=()=>{let d={},m=false;try{d=(JSON.parse(localStorage.getItem('imoveis3d-disponibilidade-v1'))||{}).dados||{}}catch(e){}
+  for(const u of UNITS){const s=d[DISPCOD(u)],z=s==='d'||s==='r'||s==='v'?s:'n';if(u.s!==z){u.s=z;m=true}}return m};lerDisp();
+{const v=()=>{if(document.hidden||!lerDisp())return;paint();if(SEL&&$('card').classList.contains('open'))openCard(SEL)};document.addEventListener('visibilitychange',v);addEventListener('focus',v);addEventListener('storage',v)}
 const tipo=u=>u.f===0?['2 quartos com área privativa','38,25 m² + área privativa','003']:u.p===2?['2 quartos com varanda','42,25 m² (com a varanda)','202']:['2 quartos','38,25 m²','201'];
 /* ---------- cena ---------- */
 const cv=$('c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:devicePixelRatio<1.5,powerPreference:'high-performance'});window.__R=R;
@@ -789,7 +795,7 @@ const ORI=(()=>{const TK=k=>TOWERS.find(t=>t.k===k);
     const su=XC.sig(T,u.p),sr=XC.sig(RT,rp),fx=fx0^(su.lado!==sr.lado),fy=fy0^(su.row!==sr.row);
     const px=fx?-J.x:J.x,py=fy?-J.y:J.y,n=Math.round(Math.atan2(px,-py)*180/Math.PI);
     return{pl,fx:+fx,fy:+fy,n}}})();
-const tourURL=u=>{const o=ORI(u),T=TOWERS.find(t=>t.k===u.k),lab=XC.torreNome(T)+' · '+(u.f===0?'Térreo':u.f+'º andar')+' · Apto '+nome(u);if(!o)return null;return TOUR+'?apto='+o.pl+'&fx='+o.fx+'&fy='+o.fy+'&n='+o.n+'&t='+encodeURIComponent(lab)};
+const tourURL=u=>{const o=ORI(u),T=TOWERS.find(t=>t.k===u.k),lab=XC.torreNome(T)+' · '+(u.f===0?'Térreo':u.f+(u.cd==='dia'?1:0)+'º andar')+' · Apto '+nome(u);if(!o)return null;return TOUR+'?apto='+o.pl+'&fx='+o.fx+'&fy='+o.fy+'&n='+o.n+'&t='+encodeURIComponent(lab)};
 const KIND=u=>{const t=tipo(u)[0];return/privativa/.test(t)?'priv':/varanda/.test(t)?'var':'tipo'};
 /* ---------- lado do sol: legenda e círculo no chão (amarelo = manhã, vermelho = tarde) ---------- */
 let anel=null,anelCd=null;
@@ -1038,10 +1044,10 @@ function torreSol(k){const T=TOWERS.find(t=>t.k===k),grp={};for(const p in T.u){
   const ord={tarde:0,tardeP:1,manha:2,pouco:3};return Object.entries(grp).map(([d,g])=>{const c=Object.entries(g.cls).sort((a,b)=>b[1]-a[1]||ord[a[0]]-ord[b[0]])[0][0];return{d,c,fin:g.fin.sort((a,b)=>a-b)}}).sort((a,b)=>ord[a.c]-ord[b.c])}
 /* ---------- cores e filtros ---------- */
 let F={tipos:[],sombra:true,cores:false,torre:0,andar:-1,sol:false,cd:'tz'};
-function paint(){const cnt={d:0,r:0,v:0};UNITS.forEach((u,i)=>{if(u.cd===F.cd)cnt[u.s]++;let c=F.sol?SOLC[u.sol.cls][1]:F.cores?ST[u.s][1]:F.sombra?'#f4f2ee':X.NEUT(u),show=true;if(F.tipos.length&&u.cd===F.cd){const ok=u.s==='d'&&F.tipos.includes(X.KIND(u));c=ok?ST.d[1]:'#f4f2ee';if(!ok)show=false}
+function paint(){const cnt={d:0,r:0,v:0,n:0};UNITS.forEach((u,i)=>{if(u.cd===F.cd)cnt[u.s]++;let c=F.sol?SOLC[u.sol.cls][1]:F.cores?ST[u.s][1]:F.sombra?'#f4f2ee':X.NEUT(u),show=true;if(F.tipos.length&&u.cd===F.cd){const ok=u.s==='d'&&F.tipos.includes(X.KIND(u));c=ok?ST.d[1]:'#f4f2ee';if(!ok)show=false}
     if(u.cd!==F.cd)show=false;if(F.torre&&u.t!==F.torre)show=false;if(F.andar>=0&&u.f!==F.andar)show=false;
     tmpC.set(u.cd!==F.cd?'#e6e1d6':c).convertSRGBToLinear();if(!show&&u.cd===F.cd)tmpC.lerp(new THREE.Color(0xffffff),.82);if(u===SEL)tmpC.set(SELC(u)).convertSRGBToLinear();IM.setColorAt(i,tmpC)});
-  IM.instanceColor.needsUpdate=true;X.solPanel2();$('leg').innerHTML=Object.entries(ST).map(([k,[n,c]])=>`<div><i style="background:${c}"></i>${n}<b>${cnt[k]}</b></div>`).join('')+`<div style="border-top:1px solid #e3e8e5;padding-top:6px">Total<b>${cnt.d+cnt.r+cnt.v}</b></div>`;NR()}
+  IM.instanceColor.needsUpdate=true;X.solPanel2();$('leg').innerHTML=Object.entries(ST).map(([k,[n,c]])=>`<div><i style="background:${c}${k==='n'?';box-shadow:inset 0 0 0 1.5px #b4c2ba':''}"></i>${n}<b>${cnt[k]}</b></div>`).join('')+`<div style="border-top:1px solid #e3e8e5;padding-top:6px">Total<b>${cnt.d+cnt.r+cnt.v+cnt.n}</b></div>`;NR()}
 $('fAndar').innerHTML='<option value="-1">Todos os andares</option><option value="0">Térreo</option>'+Array.from({length:FLOORS-1},(_,i)=>`<option value="${i+1}">${i+1}º andar</option>`).join('');
 $('fCores').onchange=e=>{F.cores=e.target.checked;paint()};$('fAndar').onchange=e=>{F.andar=+e.target.value;paint()};
 $('fBloco').innerHTML='<option value="0">Todos os blocos</option>'+Array.from({length:26},(_,i)=>`<option value="${i+1}">Bloco ${String(i+1).padStart(2,'0')}</option>`).join('');
@@ -1061,7 +1067,7 @@ function solPanel(){const cnt={tarde:0,tardeP:0,manha:0,pouco:0};for(const u of 
    '<p class="note">Volte para "Todos os blocos" em Filtros para ver o resumo. Clique num apartamento para ver em quais meses ele pega mais sol.</p>'}
 /* ---------- cartão do apartamento ---------- */
 let SEL=null;
-function openCard(u){if(u.cd!==F.cd)setCond(u.cd,false);closeUp=false;SEL=u;paint();const [tp,ar,tour]=tipo(u),[sn,sc]=ST[u.s];
+function openCard(u){if(u.cd!==F.cd)setCond(u.cd,false);closeUp=false;SEL=u;paint();const [tp,ar,tour]=tipo(u),[sn,sc]=u.s==='n'?['Sem marcação','#9fb0a6']:ST[u.s];
   $('cardBody').innerHTML=`<div class="cn">${COND[u.cd].nome}</div><h3>Bloco ${String(u.t).padStart(2,'0')} · Apto ${nome(u)}</h3><span class="st" style="background:${sc}33;color:#10241a">${sn}</span>
   <button class="solb" id="solB" style="--sc:${SOLC[u.sol.cls][1]}"><i></i>${SOLC[u.sol.cls][0]}<span>ver meses ›</span></button>
   <div class="solx" id="solX" hidden><p>Fachada voltada para ${u.sol.dirs.join(' e ')}. ${SOLC[u.sol.cls][2]}</p>
@@ -1149,15 +1155,6 @@ if(SAVED&&SAVED.view&&VIEWS[SAVED.view]&&!['aerea','cidade'].includes(SAVED.view
 requestAnimationFrame(loop);
 }
 </script>
-<div id="i3dZ" style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:360px;height:14px;z-index:99998;display:none"></div>
-<div id="i3dSair" style="position:fixed;top:0;left:50%;transform:translate(-50%,-120%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:99999;display:none;font:600 13px Figtree,system-ui,sans-serif;background:rgba(16,36,26,.85);border-radius:0 0 14px 14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3)"><button type="button" style="font:inherit;border:0;border-radius:999px;background:#fff;color:#10241a;padding:5px 14px;cursor:pointer">✕ Fechar o Imóveis 3D</button></div>
-<script>(()=>{if(location.port!=='8765')return;const z=document.getElementById('i3dZ'),b=document.getElementById('i3dSair');let t;z.style.display=b.style.display='block';
-const abre=()=>{clearTimeout(t);b.style.transform='translate(-50%,0)'},fecha=()=>{t=setTimeout(()=>b.style.transform='translate(-50%,-120%)',500)};
-z.onmouseenter=abre;b.onmouseenter=abre;b.onmouseleave=fecha;z.onmouseleave=fecha;
-b.querySelector('button').onclick=()=>{fecha();m.style.display='flex'};
-const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;background:rgba(10,24,17,.45);font-family:Figtree,system-ui,sans-serif';
-m.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px 24px 18px;min-width:300px;box-shadow:0 12px 40px rgba(0,0,0,.3);text-align:center"><div style="font:800 18px Figtree,system-ui,sans-serif;color:#10241a">Fechar o Imóveis 3D?</div><div style="display:flex;gap:10px;justify-content:center;margin-top:18px"><button data-a="n" style="font:600 14px Figtree,system-ui,sans-serif;border:1px solid #cfd8d3;background:#fff;color:#10241a;border-radius:999px;padding:8px 18px;cursor:pointer">Cancelar</button><button data-a="s" style="font:600 14px Figtree,system-ui,sans-serif;border:0;background:#0e6a40;color:#fff;border-radius:999px;padding:8px 18px;cursor:pointer">Fechar</button></div></div>';
-document.body.appendChild(m);m.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(e.target===m||a==='n')m.style.display='none';if(a==='s'){fetch('/__fechar').catch(()=>{});setTimeout(()=>window.close(),300)}};
-addEventListener('keydown',e=>{if(e.key==='Escape')m.style.display='none'})})()</script>
+<script>if(location.port==='8765'){const v=()=>fetch('/__vivo').catch(()=>{});v();setInterval(v,20000);addEventListener('pagehide',()=>navigator.sendBeacon('/__saiu'))}</script>
 </body>
 </html>

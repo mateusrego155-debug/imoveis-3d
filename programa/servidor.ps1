@@ -1,10 +1,9 @@
 ﻿# Imóveis 3D - servidor local (não precisa instalar nada, usa o que já vem no Windows)
-# Serve a pasta "site" em http://localhost:8765 e abre numa janela própria do Chrome, em tela cheia. Sem internet.
+# Serve a pasta "site" em http://localhost:8765 e abre numa aba normal do Chrome. Sem internet.
 $ErrorActionPreference = 'Stop'
 $porta  = 8765
 $url    = "http://localhost:$porta/"
 $raiz   = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
-$perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: não mistura com o Chrome dela e guarda o que o site salva
 
 # atalho "Imóveis 3D" na área de trabalho, com o ícone: confere a cada abertura.
 # não existe -> cria; existe mas aponta para outra pasta (mudou de lugar) -> corrige
@@ -128,12 +127,8 @@ function Abrir-Janela {
         "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
         "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
     $nav = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-    # modo quiosque = tela cheia de verdade (o --start-fullscreen não funciona em janela de app). Para fechar: Alt+F4 ou o botão que desce do topo
-    if ($nav -like '*chrome.exe') {
-        Start-Process $nav -ArgumentList @("--app=$url", '--kiosk', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
-    } elseif ($nav) {
-        Start-Process $nav -ArgumentList @('--kiosk', $url, '--edge-kiosk-type=fullscreen', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
-    } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
+    # aba normal, no Chrome de sempre: a disponibilidade marcada fica guardada nele, então tudo tem que abrir no mesmo lugar
+    if ($nav) { Start-Process $nav -ArgumentList $url } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
     # a abertura termina (o navegador abre por trás dela)
     Animar 4.2
     if ($tela) { try { $tela.Close() } catch {} }
@@ -165,29 +160,17 @@ $l.Prefixes.Add($url)
 $l.Start()
 Abrir-Janela
 
-# a janela do Imóveis 3D ainda está aberta? (o Chrome/Edge dela usa o perfil próprio)
-function Janela-Aberta { [bool](Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } | Select-Object -First 1) }
-$viu = $false; $faltas = 0; $prox = (Get-Date).AddSeconds(2)
-
+# as páginas abertas avisam a cada 20 s (/__vivo) e quando saem (/__saiu). Sem nenhum aviso, o programa se desliga:
+# 90 s depois da última página sair, ou 10 min se o aviso de saída não chegar. Conta voltas, não relógio: notebook dormindo não conta
+$voltas = 0; $limite = 1200
 while ($l.IsListening) {
-    # espera um pedido sem travar, para poder ver se a janela foi fechada (X, Alt+F4 ou o botão Fechar)
     $ar = $l.BeginGetContext($null, $null)
-    while (-not $ar.AsyncWaitHandle.WaitOne(500)) {
-        if ((Get-Date) -lt $prox) { continue }
-        $prox = (Get-Date).AddSeconds(2)
-        if (Janela-Aberta) { $viu = $true; $faltas = 0 }
-        elseif ($viu) { $faltas++; if ($faltas -ge 2) { $l.Stop(); exit } }   # fechou: desliga o servidor e não sobra nada aberto
-    }
+    while (-not $ar.AsyncWaitHandle.WaitOne(500)) { if (++$voltas -ge $limite) { $l.Stop(); exit } }
     $c = $l.EndGetContext($ar)
     $res = $c.Response
     try {
-        # botão "Fechar" do site (aparece ao passar o mouse no topo): fecha a janela do Imóveis 3D e desliga o servidor
-        if ($c.Request.Url.AbsolutePath -eq '/__fechar') {
-            $res.StatusCode = 204; $res.Close()
-            Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" |
-                Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-            $l.Stop(); break
-        }
+        $rota = $c.Request.Url.AbsolutePath; $voltas = 0; $limite = if ($rota -eq '/__saiu') { 180 } else { 1200 }
+        if ($rota -eq '/__vivo' -or $rota -eq '/__saiu') { $res.StatusCode = 204; continue }
         $rel = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath).TrimStart('/') -replace '/', '\'
         $arq = [IO.Path]::GetFullPath((Join-Path $raiz $rel))
         if (-not $arq.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) { $res.StatusCode = 403; $res.Close(); continue }
