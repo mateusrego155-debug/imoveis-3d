@@ -117,7 +117,6 @@ function Mostrar($p) {
 # um passo da barra deslizando em direção ao alvo
 # números quebrados sempre como [double]: com inteiro o PowerShell arredonda e a barra nunca sai do lugar
 function Passo([double]$alvo) { if ($alvo -gt $script:vis) { Mostrar ([Math]::Min($alvo, $script:vis + ($alvo - $script:vis) * 0.18 + 0.05)) } else { [System.Windows.Forms.Application]::DoEvents() }; Start-Sleep -Milliseconds 30 }
-function Ate($alvo) { while ($script:vis -lt $alvo - 0.01 -and $f.Visible) { Passo $alvo } }
 function Texto($m, $d) { if ($null -ne $m) { $msg.Text = $m }; if ($null -ne $d) { $det.Text = $d }; [System.Windows.Forms.Application]::DoEvents() }
 # depois de atualizar: abre a tela "O que tem de novo" (uma vez por versão das novidades)
 function Tem-Novidade {
@@ -156,7 +155,8 @@ function Resta($feito, $total, $desde) {
     return ('{0} min e {1} s restantes' -f [Math]::Floor($r / 60), ($r % 60))
 }
 # baixa em pedaços de 64 KB, atualizando barra, MB e tempo restante a cada pedaço
-function Baixar($u, $dest, $antes, $total, $t0, $rot, $de, $ate) {
+# a porcentagem é regra de três: tamanho total = 100%
+function Baixar($u, $dest, $antes, $total, $t0, $rot) {
     $rq = [System.Net.WebRequest]::Create($u); $rq.Timeout = 30000; $rs = $rq.GetResponse()
     if ($total -le 0) { $total = [Math]::Max(1, $rs.ContentLength) }
     $in = $rs.GetResponseStream(); $out = [IO.File]::Create($dest); $buf = New-Object byte[] 65536; $b = $antes; $ult = [DateTime]::MinValue
@@ -165,9 +165,10 @@ function Baixar($u, $dest, $antes, $total, $t0, $rot, $de, $ate) {
             $out.Write($buf, 0, $n); $b += $n
             if (((Get-Date) - $ult).TotalMilliseconds -gt 80) { $ult = Get-Date
                 Texto $null ('{0}: {1:N1} de {2:N1} MB · {3}' -f $rot, ($b / 1MB), ($total / 1MB), (Resta $b $total $t0))
-                Mostrar ($de + ($ate - $de) * [Math]::Min(1.0, $b / $total)) }
+                Mostrar (100.0 * $b / $total) }
         }
     } finally { $out.Close(); $in.Close(); $rs.Close() }
+    Mostrar (100.0 * $b / $total)
     return $b
 }
 function Bonita($v) {   # 2026.12.18-18:50  ->  18/12/2026 às 18:50
@@ -184,7 +185,7 @@ try {
     $tarefa = (New-Object System.Net.WebClient).DownloadStringTaskAsync([Uri]"$raw/versao.txt?t=$([DateTime]::Now.Ticks)")
     while (-not $tarefa.IsCompleted -and $f.Visible) {
         $seg = ((Get-Date) - $t0).TotalSeconds; if ($seg -gt 25) { break }
-        Mostrar (60 * (1 - [Math]::Exp(-$seg / 0.8))); Start-Sleep -Milliseconds 25
+        [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 25
     }
     if ($tarefa.IsCompleted -and -not $tarefa.IsFaulted) { $nova = $tarefa.Result.Trim() }
 } catch {}
@@ -221,16 +222,16 @@ try {
     foreach ($it in $lista) {
         $dest = Join-Path $tmp ($it[2] -replace '/', '\'); New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
         $u = "$raw/" + (($it[2] -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/') + "?t=$([DateTime]::Now.Ticks)"
-        [void](Baixar $u $dest $feito ([Math]::Max($bytes, 1)) $t0 'Baixando o que mudou' 5 90)
+        [void](Baixar $u $dest $feito ([Math]::Max($bytes, 1)) $t0 'Baixando o que mudou')
         if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $it[0].ToUpper()) { throw 'arquivo baixado diferente' }   # GitHub ainda com cópia velha
         $feito += $it[1]
     }
-    Ate 90; $k = 0
+    $k = 0
     foreach ($it in $lista) {   # na ordem da lista: o versao.txt vai por último
         $r = $it[2] -replace '/', '\'; $alvo = Join-Path $base $r
         New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null
         Copy-Item (Join-Path $tmp $r) $alvo -Force; $k++
-        Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $lista.Count); Mostrar (90 + 9 * $k / $lista.Count)
+        Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $lista.Count); Mostrar 100
     }
     Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + " (baixou só " + $lista.Count + " arquivo" + $(if ($lista.Count -gt 1) { 's' } else { '' }) + "). Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
 } catch {
@@ -240,14 +241,14 @@ try {
 
 # ---------- 2b. pacote inteiro (a barra acompanha o download de verdade) ----------
 try {
+    Mostrar 0
     $zip = Join-Path $tmp 'pacote.zip'; $url = "$raw/pacote.zip?t=$([DateTime]::Now.Ticks)"
     Texto $null 'Baixando a versão nova…'
-    [void](Baixar $url $zip 0 0 (Get-Date) 'Baixando a versão nova' 5 70)
+    [void](Baixar $url $zip 0 0 (Get-Date) 'Baixando a versão nova')
     if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 100KB) { throw 'o download não terminou' }
-    Ate 70
 
     # ---------- 3. abrir o pacote ----------
-    # abre arquivo por arquivo para a barra andar de verdade (70 a 95%) e a janela não travar
+    # abre arquivo por arquivo para o texto mostrar o andamento e a janela não travar (a barra já está em 100%: é só o download)
     Texto $null 'Preparando os arquivos…'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $za = [IO.Compression.ZipFile]::OpenRead($zip)
@@ -260,14 +261,13 @@ try {
             New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
             $feito += $e.Length; $i++
-            if ($i % 4 -eq 0) { Texto $null ('Preparando os arquivos: {0} de {1} · {2}' -f $i, $za.Entries.Count, (Resta $feito $tot $t0)); Mostrar (70 + 25 * $feito / $tot) }
+            if ($i % 4 -eq 0) { Texto $null ('Preparando os arquivos: {0} de {1} · {2}' -f $i, $za.Entries.Count, (Resta $feito $tot $t0)); Mostrar 100 }
         }
     } finally { $za.Dispose() }
     $novoSite = Get-ChildItem $tmp -Directory | ForEach-Object { Join-Path $_.FullName 'site' } | Where-Object { Test-Path "$_\index.html" } | Select-Object -First 1
     if (-not $novoSite) { throw 'o pacote baixado não tem a pasta site' }
     $novoBase = Split-Path $novoSite -Parent
     Get-ChildItem $novoBase -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
-    Ate 95
 
     # ---------- 4. trocar (a versão atual fica guardada em site_anterior) ----------
     # o servidor pode continuar aberto: ele lê os arquivos do disco a cada pedido
@@ -275,12 +275,12 @@ try {
     $ant = Join-Path $base 'site_anterior'
     if (Test-Path $ant) { Remove-Item $ant -Recurse -Force }
     Move-Item $site $ant; $script:trocou = $true
-    # copia arquivo por arquivo (site, programa e atalhos), com a barra andando de 95 a 99%
+    # copia arquivo por arquivo (site, programa e atalhos)
     $arqs = @(Get-ChildItem $novoBase -Recurse -File); $k = 0
     foreach ($a in $arqs) {
         $alvo = Join-Path $base $a.FullName.Substring($novoBase.Length).TrimStart('\')
         New-Item -ItemType Directory -Force (Split-Path $alvo) | Out-Null; Copy-Item $a.FullName $alvo -Force; $k++
-        if ($k % 3 -eq 0) { Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $arqs.Count); Mostrar (95 + 4 * $k / $arqs.Count) }
+        if ($k % 3 -eq 0) { Texto $null ('Instalando: {0} de {1} arquivos' -f $k, $arqs.Count); Mostrar 100 }
     }
     $script:trocou = $false
     Fim 'Atualizado!' ("Versão de " + (Bonita $nova) + " (pacote completo). Se o Imóveis 3D estiver aberto, feche e abra de novo.") $true
