@@ -1,0 +1,36 @@
+{
+  "versao": "1.0",
+  "data": "23/12/2026",
+  "novidades": [
+    {
+      "condominio": "Todos os condomínios",
+      "titulo": "Entrada animada",
+      "texto": "Clique no condomínio e a câmera desce do mapa até o prédio.",
+      "clipe": "entrada"
+    },
+    {
+      "condominio": "Vila Rubi",
+      "titulo": "Torres detalhadas",
+      "texto": "A torre agora tem janelas, varandas e recuos iguais aos da planta.",
+      "clipe": "torres"
+    },
+    {
+      "condominio": "Esmeraldas e Diamantes",
+      "titulo": "Áreas privativas",
+      "texto": "Os aptos do térreo com área privativa aparecem marcados no 3D.",
+      "clipe": "privativa"
+    },
+    {
+      "condominio": "Novo",
+      "titulo": "Sistema de disponibilidade",
+      "texto": "Marque cada apto como disponível, reservado ou vendido, e o 3D acompanha.",
+      "clipe": "disponibilidade"
+    },
+    {
+      "condominio": "Todos os condomínios",
+      "titulo": "Sol e vento",
+      "texto": "Escolha a hora e o mês e veja onde bate o sol e de onde vem o vento.",
+      "clipe": "sol"
+    }
+  ]
+}

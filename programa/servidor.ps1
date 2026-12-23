@@ -1,24 +1,33 @@
 ﻿# Imóveis 3D - servidor local (não precisa instalar nada, usa o que já vem no Windows)
-# Serve a pasta "site" em http://localhost:8765 e abre numa janela própria do Chrome, em tela cheia. Sem internet.
-# A tela de disponibilidade abre no Chrome normal; o que ela grava fica num arquivo que os dois Chromes leem por aqui
+# Serve a pasta "site" em http://localhost:8765 e abre o projeto numa aba normal do Chrome. Sem internet.
+# Com -Novidades (chamado pelo Atualizar projeto): não abre o projeto, mostra a tela "O que tem de novo" numa janela própria
+param([switch]$Novidades)
 $ErrorActionPreference = 'Stop'
 $porta  = 8765
 $url    = "http://localhost:$porta/"
 $raiz   = (Resolve-Path (Join-Path $PSScriptRoot '..\site')).Path
-$perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: não mistura com o Chrome dela e guarda o que o site salva
+$perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # só da janela de novidades: assim ela abre sempre no tamanho certo
 $disp   = Join-Path $env:LOCALAPPDATA 'Imoveis3D\disponibilidade-v1.json'   # NOME FIXO: não muda entre versões
 
-# atalho "Imóveis 3D" na área de trabalho, com o ícone: confere a cada abertura.
+# atalhos "Abrir projeto" e "Atualizar projeto" na área de trabalho, com o ícone: confere a cada abertura.
 # não existe -> cria; existe mas aponta para outra pasta (mudou de lugar) -> corrige
-$base = Split-Path $PSScriptRoot -Parent
-$lnkP = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Imóveis 3D.lnk'
+$base = Split-Path $PSScriptRoot -Parent; $mesa = [Environment]::GetFolderPath('Desktop')
 try {
-    $sh = New-Object -ComObject WScript.Shell; $alvoVbs = '"' + (Join-Path $base 'Abrir Imoveis 3D.vbs') + '"'
-    $lnk = $sh.CreateShortcut($lnkP)
-    if (-not (Test-Path $lnkP) -or $lnk.Arguments -ne $alvoVbs -or $lnk.IconLocation -notlike '*icone-th.ico*') {
-        $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $lnk.Arguments = $alvoVbs
-        $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
-        $lnk.Save()
+    $sh = New-Object -ComObject WScript.Shell
+    foreach ($a in @(@('Abrir projeto', 'abrir.vbs'), @('Atualizar projeto', 'atualizar.vbs'))) {
+        $lnkP = Join-Path $mesa ($a[0] + '.lnk'); $alvo = '"' + (Join-Path $PSScriptRoot $a[1]) + '"'
+        $lnk = $sh.CreateShortcut($lnkP)
+        if (-not (Test-Path $lnkP) -or $lnk.Arguments -ne $alvo -or $lnk.IconLocation -notlike '*icone-th.ico*') {
+            $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $lnk.Arguments = $alvo
+            $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = $a[0] + ' (Imóveis 3D)'
+            $lnk.Save()
+        }
+    }
+    # os atalhos antigos saem só depois de os novos existirem
+    if ((Test-Path (Join-Path $mesa 'Abrir projeto.lnk')) -and (Test-Path (Join-Path $mesa 'Atualizar projeto.lnk'))) {
+        $velho = Join-Path $mesa 'Imóveis 3D.lnk'
+        if ((Test-Path $velho) -and $sh.CreateShortcut($velho).Arguments -like '*Abrir Imoveis 3D.vbs*') { Remove-Item $velho }
+        foreach ($v in 'Abrir Imoveis 3D.vbs', 'Atualizar Imoveis 3D.vbs') { $v = Join-Path $base $v; if (Test-Path $v) { Remove-Item $v } }
     }
 } catch {}
 
@@ -26,7 +35,7 @@ try {
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 try { Add-Type 'using System;using System.Runtime.InteropServices;public static class DwmA{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);}' } catch {}
 $tela = $null
-try {
+if (-not $Novidades) { try {
 $SW = 400; $SH = 360
 $tela = New-Object System.Windows.Forms.Form
 $tela.FormBorderStyle = 'None'; $tela.StartPosition = 'CenterScreen'; $tela.ClientSize = New-Object System.Drawing.Size($SW, $SH)
@@ -112,7 +121,7 @@ $tela.Show()
 # cantos redondos e lisos no Windows 11; no 10 recorta
 $liso = $false; try { $v = 2; $liso = ([DwmA]::DwmSetWindowAttribute($tela.Handle, 33, [ref]$v, 4) -eq 0) } catch {}
 if (-not $liso) { $tela.Region = New-Object System.Drawing.Region((Redondo 0 0 $SW $SH 22)) }
-} catch { try { if ($tela) { $tela.Close() } } catch {}; $tela = $null }
+} catch { try { if ($tela) { $tela.Close() } } catch {}; $tela = $null } }
 function Animar($ate) {   # roda a animação até o segundo $ate (aparece e some com fade)
     if (-not $tela) { return }
     try {
@@ -129,18 +138,23 @@ $cands = @(
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
 $nav = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+function Abrir-Projeto { if ($nav) { Start-Process $nav -ArgumentList $url } else { Start-Process $url } }   # aba normal do Chrome (ou o navegador padrão)
+function Abrir-Novidades {   # janela própria: sem abas nem barra de endereço, 1100x720, no centro da tela
+    $u = $url + 'novidades/'; $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $x = [int]($a.X + [Math]::Max(0, ($a.Width - 1100) / 2)); $y = [int]($a.Y + [Math]::Max(0, ($a.Height - 720) / 2))
+    if ($nav) { Start-Process $nav -ArgumentList @("--app=$u", '--window-size=1100,720', "--window-position=$x,$y", "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check') }
+    else { Start-Process $u }
+    # guarda que as novidades desta versão já foram mostradas
+    try { New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'Imoveis3D') | Out-Null; [IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'Imoveis3D\novidades-mostradas.txt'), (Get-Content (Join-Path $raiz 'novidades\novidades.json') -Raw -Encoding UTF8 | ConvertFrom-Json).versao) } catch {}
+}
 function Abrir-Janela {
-    # modo quiosque = tela cheia de verdade (o --start-fullscreen não funciona em janela de app). Para fechar: Alt+F4 ou o botão que desce do topo
-    if ($nav -like '*chrome.exe') {
-        Start-Process $nav -ArgumentList @("--app=$url", '--kiosk', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
-    } elseif ($nav) {
-        Start-Process $nav -ArgumentList @('--kiosk', $url, '--edge-kiosk-type=fullscreen', "--user-data-dir=`"$perfil`"", '--no-first-run', '--no-default-browser-check')
-    } else { Start-Process $url }   # sem Chrome nem Edge: navegador padrão
+    if ($Novidades) { Abrir-Novidades; return }
+    Abrir-Projeto
     # a abertura termina (o navegador abre por trás dela)
     Animar 4.2
     if ($tela) { try { $tela.Close() } catch {} }
 }
-# processo principal da janela em tela cheia (o Chrome/Edge dela usa o perfil próprio)
+# processos da janela de novidades (ela usa o perfil próprio)
 function Janela { Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*Imoveis3D\perfil*" } }
 
 # já está rodando? se for este mesmo Imóveis 3D, só abre a janela.
@@ -150,7 +164,8 @@ try { $t = New-Object System.Net.Sockets.TcpClient; $t.Connect('127.0.0.1', $por
 if ($ocupada) {
     $minha = (Get-Content (Join-Path $raiz 'versao.txt') -Raw).Trim()
     $dele = ''; try { $dele = (New-Object System.Net.WebClient).DownloadString("$url" + "versao.txt").Trim() } catch {}
-    if ($dele -eq $minha) { Abrir-Janela; exit }
+    # depois de atualizar, sempre troca: o que está ligado ainda é o programa antigo
+    if ($dele -eq $minha -and -not $Novidades) { Abrir-Janela; exit }
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*servidor.ps1*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Milliseconds 800
@@ -161,7 +176,7 @@ $tipos = @{
     '.css'='text/css; charset=utf-8'; '.json'='application/json; charset=utf-8'; '.geojson'='application/json; charset=utf-8'
     '.txt'='text/plain; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.jpeg'='image/jpeg'; '.webp'='image/webp'
     '.svg'='image/svg+xml'; '.gif'='image/gif'; '.ico'='image/x-icon'; '.woff2'='font/woff2'; '.woff'='font/woff'
-    '.glb'='model/gltf-binary'; '.mp4'='video/mp4'; '.pdf'='application/pdf'
+    '.glb'='model/gltf-binary'; '.mp4'='video/mp4'; '.webm'='video/webm'; '.pdf'='application/pdf'
 }
 
 $l = New-Object System.Net.HttpListener
@@ -203,15 +218,9 @@ while ($l.IsListening) {
                 if (Test-Path $disp) { $b = [IO.File]::ReadAllBytes($disp); $res.StatusCode = 200; $res.ContentType = 'application/json; charset=utf-8'; $res.ContentLength64 = $b.Length; $res.OutputStream.Write($b, 0, $b.Length) }
             }
             elseif ($rota -eq '/__editar' -and $post) { if ($nav) { Start-Process $nav -ArgumentList ($url + 'disponibilidade.html') } else { Start-Process ($url + 'disponibilidade.html') } }
-            elseif ($rota -eq '/__abrir' -and $post) {
-                # já está aberto? traz para a frente em vez de abrir outro
-                $j = Janela | Where-Object { $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1
-                if (-not $j -or -not (New-Object -ComObject WScript.Shell).AppActivate([int]$j.ProcessId)) { Abrir-Janela }
-            }
-            elseif ($rota -eq '/__fechar' -and $post) {   # botão Fechar do topo: fecha a tela cheia; só segue ligado se a disponibilidade estiver aberta
-                $res.Close(); Janela | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-                if ((Get-Date) -ge $telaDisp) { $l.Stop(); break }
-                $limite = 180
+            elseif ($rota -eq '/__abrir' -and $post) { Abrir-Projeto; $telaDisp = (Get-Date).AddSeconds(90) }   # o Chrome pode demorar a abrir: não desliga antes disso
+            elseif ($rota -eq '/__fechar' -and $post) {   # fecha só a janela de novidades
+                $res.Close(); Janela | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; $limite = 180
             }
             else { $res.StatusCode = 404 }
             continue

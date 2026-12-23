@@ -4,8 +4,10 @@ Funciona sem internet. No Windows:
 
 1. Baixe o **[pacote.zip](https://github.com/mateusrego155-debug/imoveis-3d/raw/main/pacote.zip)** (ou use o .zip que recebeu), clique com o botão direito no .zip → **Propriedades** → marque **Desbloquear** → OK.
 2. Extraia a pasta onde quiser (por exemplo, em Documentos).
-3. Para abrir: dois cliques em **Abrir Imoveis 3D.vbs** (ou no atalho **Imóveis 3D** da área de trabalho). Abre em tela cheia.
-4. Para atualizar (precisa de internet só nessa hora): dois cliques em **Atualizar Imoveis 3D.vbs**.
+3. Para abrir: dois cliques em **Abrir projeto** (na primeira vez ele cria os atalhos **Abrir projeto** e **Atualizar projeto** na área de trabalho). Abre numa aba do Chrome.
+4. Para atualizar (precisa de internet só nessa hora): dois cliques em **Atualizar projeto**. No fim aparece a tela **O que tem de novo**.
+
+Se o Windows bloquear o arquivo: **Mais informações** → **Executar assim mesmo**; ou botão direito no arquivo → **Propriedades** → **Desbloquear** → OK.
 
 ## Disponibilidade dos apartamentos
 

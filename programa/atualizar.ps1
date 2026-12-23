@@ -119,12 +119,28 @@ function Mostrar($p) {
 function Passo([double]$alvo) { if ($alvo -gt $script:vis) { Mostrar ([Math]::Min($alvo, $script:vis + ($alvo - $script:vis) * 0.18 + 0.05)) } else { [System.Windows.Forms.Application]::DoEvents() }; Start-Sleep -Milliseconds 30 }
 function Ate($alvo) { while ($script:vis -lt $alvo - 0.01 -and $f.Visible) { Passo $alvo } }
 function Texto($m, $d) { if ($null -ne $m) { $msg.Text = $m }; if ($null -ne $d) { $det.Text = $d }; [System.Windows.Forms.Application]::DoEvents() }
+# depois de atualizar: abre a tela "O que tem de novo" (uma vez por versão das novidades)
+function Tem-Novidade {
+    try {
+        $n = (Get-Content (Join-Path $site 'novidades\novidades.json') -Raw -Encoding UTF8 | ConvertFrom-Json).versao
+        $m = Join-Path $env:LOCALAPPDATA 'Imoveis3D\novidades-mostradas.txt'
+        return [bool]$n -and (-not (Test-Path $m) -or (Get-Content $m -Raw).Trim() -ne $n)
+    } catch { return $false }
+}
+function Mostrar-Novidades {
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'servidor.ps1') + '" -Novidades')
+}
 # fim: mostra o resultado e espera o OK (não abre o programa de novo)
 function Fim($texto, $detalhe, $deuCerto) {
     if ($deuCerto) {
         $lim = (Get-Date).AddSeconds(1.5); while ($script:vis -lt 99.99 -and $f.Visible -and (Get-Date) -lt $lim) { Passo 100 }
         Mostrar 100; $chk.Visible = $true; $msg.Left = $chk.Right + 8 } else { $pct.Text = '' }
-    Texto $texto $detalhe; $ok.Visible = $true; $f.Activate()
+    $nov = $deuCerto -and (Tem-Novidade)
+    if ($nov) {   # sem precisar de OK: a tela de novidades abre e esta fecha sozinha
+        Texto $texto 'Abrindo o que tem de novo…'; try { Mostrar-Novidades } catch { $nov = $false }
+    }
+    if ($nov) { $lim = (Get-Date).AddSeconds(2.5); while ($f.Visible -and (Get-Date) -lt $lim) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }; $f.Close() }
+    else { Texto $texto $detalhe; $ok.Visible = $true; $f.Activate() }
     while ($f.Visible) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     # só depois de a janela fechar: apagar os temporários pode demorar (antivírus) e prendia a barra em 99%
     if ($temp) { try { [IO.Directory]::Delete($temp, $true) } catch {} }
