@@ -33,7 +33,7 @@ fetch('novidades.json').then(r=>r.json()).then(j=>{
 let versao='';
 /* nome fixo: não muda entre versões */
 const vista=()=>{try{localStorage.setItem('imoveis3d-versao-vista',versao)}catch(e){}},manda=r=>fetch(r,{method:'POST'}).catch(()=>{});
-const fecha=()=>{window.close();setTimeout(()=>manda('/__fechar'),400)};/* se o Chrome não deixar fechar por aqui, o programa fecha */
+const fecha=()=>{window.close();setTimeout(()=>manda('/__fecharnov'),400)};/* se o Chrome não deixar fechar por aqui, o programa fecha */
 $('nao').onclick=()=>{vista();$('pe').replaceChildren(el('b','','Tudo certo. Abra quando quiser pelo atalho Abrir projeto.'));setTimeout(fecha,2600)};
 $('sim').onclick=async()=>{vista();$('sim').disabled=true;await manda('/__abrir');fecha()};
 if(!matchMedia('(display-mode:browser)').matches&&(outerWidth!==1100||outerHeight!==720)){resizeTo(1100,720);moveTo((screen.availWidth-1100)/2,(screen.availHeight-720)/2)}
