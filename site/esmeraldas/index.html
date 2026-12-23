@@ -63,7 +63,6 @@ h1 small{display:block;font-weight:400;font-size:13px;opacity:.85}
 .x{position:absolute;right:10px;top:10px;width:36px;height:36px;border-radius:50%;border:0;background:#f1f5f2;color:var(--g);font-weight:800}
 .tip{position:fixed;z-index:6;background:#10241ae6;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:nowrap}
 .catf{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.catf label{min-height:32px;font-size:13.5px;gap:6px;min-width:0}.catf input{margin:0}.catf i{width:12px;height:12px;border-radius:3px;display:inline-block}
-#load{inset:0;display:flex;align-items:center;justify-content:center;background:var(--g);color:#fff;font-size:18px;z-index:9}
 .mob{display:none}
 .solleg div{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:14px}.solleg i{width:12px;height:12px;border-radius:3px}.solleg b{margin-left:auto}
 .solT .tt{margin-top:8px}.solT p{margin:4px 0;font-size:13px;line-height:1.35;color:#33493d}.solT p i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
@@ -103,7 +102,7 @@ h1 small{display:block;font-weight:400;font-size:13px;opacity:.85}
 </head>
 <body>
 <canvas id="c" aria-label="Condomínio em 3D"></canvas>
-<div id="load" class="ui">Montando o condomínio em 3D…</div>
+<div id="load" hidden></div><!-- só marca quando o 3D ficou pronto; quem cobre o carregamento é a gravação (entrada.js) -->
 <script src="../entrada/entrada.js"></script>
 <div class="ui top">
   <a class="back" href="../?de=esmeraldas">‹ Todos os condomínios</a>

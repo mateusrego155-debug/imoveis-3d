@@ -706,9 +706,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .uf{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:20px;font-weight:800;letter-spacing:.3em;color:#9a6a2a66;pointer-events:none}.uf small{display:block;font-size:12px;letter-spacing:.12em;text-align:center;color:#9a6a2a99}
 .lm.mini i{width:10px;height:10px;left:-5px;top:-5px;background:var(--c,#1f2d4d)}.lm.mini span{font-size:11px;color:#33493d}
 /* transição */
-#veil{position:fixed;inset:0;z-index:2000;background:radial-gradient(circle at 50% 50%,#0f8a5fee,#0a6b3b);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .7s}
-#veil.on{opacity:1;pointer-events:auto}#veil b{font-size:clamp(22px,4vw,34px);font-weight:800}#veil small{opacity:.9}
-#veil .sp{width:44px;height:44px;border-radius:50%;border:4px solid #ffffff55;border-top-color:#fff;animation:rot 1s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
 .hint{position:fixed;z-index:1000;left:50%;bottom:18px;transform:translateX(-50%);background:#10241ae6;color:#fff;padding:8px 16px;border-radius:999px;font-size:14px;display:none}
 .leaflet-control-attribution{font-size:11px}
 .av{position:absolute;white-space:nowrap;font-size:11px;font-weight:700;color:#8a5a12;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;pointer-events:none}
@@ -727,7 +724,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <div class="card" id="card"><button class="x" id="cardX" aria-label="Fechar">✕</button><div id="cardIn"></div></div>
 <div class="semloc" id="semloc"></div>
-<div id="veil"><div class="sp"></div><b id="veilT"></b><small>Abrindo o condomínio em 3D…</small></div>
 <script src="lib/leaflet.min.js"></script>
 <script>
 /* =================== CONDOMÍNIOS ===================
@@ -845,7 +841,7 @@ function enter(c,url){if(going||!(url||c.url))return;going=true;hideCard();
   setTimeout(()=>{const u=url||c.url;location.href=u+(u.includes('?')?'&':'?')+'de=mapa'},480)}
 /* voltando de um condomínio: começa perto dele e afasta */
 if(from){map.setMaxZoom(18);map.setView(from.ll,17,{animate:false});setTimeout(()=>{map.flyTo([-5.095,-42.80],12.25,{duration:2.2});map.once('moveend',()=>map.setMaxZoom(16))},350)}
-addEventListener('pageshow',e=>{if(e.persisted){going=false;$('veil').classList.remove('on');map.setMaxZoom(16)}});
+addEventListener('pageshow',e=>{if(e.persisted){going=false;map.setMaxZoom(16)}});
 </script>
 <div id="i3dZ" style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:360px;height:14px;z-index:99998;display:none"></div>
 <div id="i3dSair" style="position:fixed;top:0;left:50%;transform:translate(-50%,-120%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:99999;display:none;font:600 13px Figtree,system-ui,sans-serif;background:rgba(16,36,26,.85);border-radius:0 0 14px 14px;padding:8px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3)"><button type="button" style="font:inherit;border:0;border-radius:999px;background:#fff;color:#10241a;padding:5px 14px;cursor:pointer">✕ Fechar o Imóveis 3D</button></div>
