@@ -802,7 +802,8 @@ const MK={};
 for(const c of CONDOS){if(!c.ll)continue;
   const m=L.marker(c.ll,{icon:L.divIcon({className:'',html:`<div class="pin ${c.lado||''}" style="--c:${c.cor};transform:translate(${(c.off||[0,0])[0]}px,${(c.off||[0,0])[1]}px)"><div class="ring"></div><div class="dot">${ICON}</div><div class="nm">${c.nome}</div></div>`,iconSize:[0,0]}),riseOnHover:true,keyboard:true,title:c.nome}).addTo(map);
   MK[c.id]=m;m.on('mouseover',()=>{if(!pinned)showCard(c)});m.on('mouseout',()=>{if(!pinned)hideSoon()});
-  m.on('click',e=>{L.DomEvent.stopPropagation(e);enter(c)})}
+  m.on('click',e=>{L.DomEvent.stopPropagation(e);pinned=true;showCard(c);card.classList.add('fixo')});/* um clique fixa as informações; dois entram */
+  m.on('dblclick',e=>{L.DomEvent.stop(e);enter(c)})}
 /* disponibilidade: mesmos números de exemplo do Condomínio 3D (troca quando vier a lista real) */
 const busca=async()=>{try{const r=await fetch('/__disp');if(r.status===200)localStorage.setItem('imoveis3d-disponibilidade-v1',await r.text())}catch(e){}};
 busca();addEventListener('focus',busca);
