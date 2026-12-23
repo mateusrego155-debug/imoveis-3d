@@ -7,7 +7,6 @@ $repo  = 'mateusrego155-debug/imoveis-3d'
 $raw   = "https://raw.githubusercontent.com/$repo/main"
 $base  = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $site  = Join-Path $base 'site'
-try { Add-Type 'using System;using System.Runtime.InteropServices;public static class Dwm{[DllImport("dwmapi.dll")]public static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int s);}' } catch {}
 
 # identidade própria na barra de tarefas (não se mistura com o PowerShell); tem que vir antes de criar a janela
 try {
@@ -38,26 +37,16 @@ function Rotulo($txt, $x, $y, $w, $h, $tam, $neg, $cor, $fundo) {
     return $l
 }
 
-# ---------- janela (sem a moldura do Windows, cantos redondos, cabeçalho verde) ----------
-# sem minimizar: a janela sem moldura não voltava da barra de tarefas
-$f = New-Object System.Windows.Forms.Form; $f.MinimizeBox = $false
+# ---------- janela (cabeçalho verde) ----------
+# com a barra de título do Windows: é ele quem minimiza e traz de volta (sem moldura, a janela não voltava da barra de tarefas)
+$f = New-Object System.Windows.Forms.Form; $f.MaximizeBox = $false
 try { $f.Icon = New-Object System.Drawing.Icon((Join-Path $PSScriptRoot 'icone-th.ico')) } catch {}
-$f.Text = 'Imóveis 3D'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'
+$f.Text = 'Imóveis 3D · Atualização'; $f.FormBorderStyle = 'FixedSingle'; $f.StartPosition = 'CenterScreen'
 $f.ClientSize = New-Object System.Drawing.Size(480, 230); $f.BackColor = 'White'; $f.TopMost = $true
 $topo = New-Object System.Windows.Forms.Panel; $topo.SetBounds(0, 0, 480, 70); $topo.BackColor = $VERDE
 $tit = Rotulo 'Imóveis 3D' 22 12 400 32 16 $true 'White' $VERDE
 $sub = Rotulo 'Atualização' 24 42 300 20 9 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE
-$xx  = Rotulo '✕' 446 10 24 24 11 $false ([System.Drawing.Color]::FromArgb(190, 230, 205)) $VERDE
-$xx.Cursor = 'Hand'; $xx.Add_Click({ $f.Close() })
-$topo.Controls.AddRange(@($tit, $sub, $xx))
-# arrastar a janela pelo cabeçalho verde
-$script:pega = $null
-foreach ($c in @($topo, $tit, $sub)) {
-    $c.Add_MouseDown({ if ($_.Button -eq 'Left') { $script:pega = [System.Windows.Forms.Cursor]::Position; $script:ori = $f.Location } })
-    $c.Add_MouseMove({ if ($script:pega) { $p = [System.Windows.Forms.Cursor]::Position; $f.Location = New-Object System.Drawing.Point(($script:ori.X + $p.X - $script:pega.X), ($script:ori.Y + $p.Y - $script:pega.Y)) } })
-    $c.Add_MouseUp({ $script:pega = $null })
-}
-
+$topo.Controls.AddRange(@($tit, $sub))
 $chk = Painel 22 88 34 34; $chk.Visible = $false        # ✓ verde (maior)
 $chk.Add_Paint({ $g = $_.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
     $d = [Math]::Min($chk.Width, $chk.Height) - 3; $g.FillEllipse((New-Object System.Drawing.SolidBrush($VERDE2)), 1, 1, $d, $d)
@@ -87,11 +76,6 @@ $f.Add_KeyDown({ if ($ok.Visible -and ($_.KeyCode -eq 'Enter' -or $_.KeyCode -eq
 $f.Controls.AddRange(@($topo, $chk, $msg, $pct, $trilho, $det, $ok))
 $f.Show(); [System.Windows.Forms.Application]::DoEvents()
 $f.TopMost = $false   # abre na frente, mas dá para usar outra janela por cima
-# cantos redondos e lisos do próprio Windows 11; no Windows 10 recorta (fica um pouco serrilhado)
-$liso = $false
-try { $v = 2; $liso = ([Dwm]::DwmSetWindowAttribute($f.Handle, 33, [ref]$v, 4) -eq 0) } catch {}
-if (-not $liso) { $f.Region = New-Object System.Drawing.Region((Caminho 0 0 480 230 16)) }
-
 # frases que vão aparecendo (em ordem aleatória) no lugar do texto principal enquanto carrega
 $FRASES = @(
     'Ajustando o que você esqueceu de ajustar.', 'Procurando aquele detalhe que ninguém vai notar.',
@@ -139,7 +123,7 @@ function Fim($texto, $detalhe, $deuCerto) {
         Texto $texto 'Abrindo o que tem de novo…'; try { Mostrar-Novidades } catch { $nov = $false }
     }
     if ($nov) { $lim = (Get-Date).AddSeconds(2.5); while ($f.Visible -and (Get-Date) -lt $lim) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }; $f.Close() }
-    else { Texto $texto $detalhe; $ok.Visible = $true; $f.Activate() }
+    else { Texto $texto $detalhe; $ok.Visible = $true; $f.WindowState = 'Normal'; $f.Activate() }
     while ($f.Visible) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     # só depois de a janela fechar: apagar os temporários pode demorar (antivírus) e prendia a barra em 99%
     if ($temp) { try { [IO.Directory]::Delete($temp, $true) } catch {} }
