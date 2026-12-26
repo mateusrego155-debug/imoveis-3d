@@ -725,6 +725,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div class="card" id="card"><button class="x" id="cardX" aria-label="Fechar">✕</button><div id="cardIn"></div></div>
 <div class="semloc" id="semloc"></div>
 <script src="lib/leaflet.min.js"></script>
+<script>if(window.frameElement&&frameElement.id==='condo')parent.location.replace(location.href)/* "Todos os condomínios" clicado lá dentro: volta a página inteira */</script>
+<script src="entrada/entrada.js"></script>
 <script>
 /* =================== CONDOMÍNIOS ===================
    Para adicionar um condomínio, copie um bloco e troque os dados.
@@ -757,7 +759,9 @@ const hav=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,h=Math.s
 const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 const P=new URLSearchParams(location.search),from=CONDOS.find(c=>c.id===P.get('de')&&c.ll);
 const BOUNDS=L.latLngBounds([-5.25,-42.92],[-4.96,-42.68]);
-const map=L.map('map',{zoomControl:false,minZoom:11,maxZoom:16,maxBounds:BOUNDS.pad(.15),maxBoundsViscosity:.8,zoomSnap:.25,attributionControl:true}).setView([-5.095,-42.80],12.25);
+/* mesmo enquadramento do primeiro quadro do vídeo de entrada (1584x720): do clique direto para a animação, sem zoom antes */
+const ZI=12.25+Math.log2(Math.max(innerWidth/1584,innerHeight/720));
+const map=L.map('map',{zoomControl:false,minZoom:11,maxZoom:16,maxBounds:BOUNDS.pad(.15),maxBoundsViscosity:.8,zoomSnap:0,attributionControl:true}).setView([-5.095,-42.80],ZI);map.options.zoomSnap=.25;
 L.control.zoom({position:'bottomright'}).addTo(map);
 /* base: rios sempre; mapa claro por cima quando a internet deixar */
 for(const [n,c] of RIOS)L.polyline(c,{color:'#7fb2dd',weight:n.includes('Parna')?9:6,opacity:.9,interactive:false}).addTo(map);
@@ -801,7 +805,7 @@ const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" 
 const MK={};
 for(const c of CONDOS){if(!c.ll)continue;
   const m=L.marker(c.ll,{icon:L.divIcon({className:'',html:`<div class="pin ${c.lado||''}" style="--c:${c.cor};transform:translate(${(c.off||[0,0])[0]}px,${(c.off||[0,0])[1]}px)"><div class="ring"></div><div class="dot">${ICON}</div><div class="nm">${c.nome}</div></div>`,iconSize:[0,0]}),riseOnHover:true,keyboard:true,title:c.nome}).addTo(map);
-  MK[c.id]=m;m.on('mouseover',()=>{if(!pinned)showCard(c)});m.on('mouseout',()=>{if(!pinned)hideSoon()});
+  MK[c.id]=m;m.on('mouseover',()=>{ENTRADA_MAPA.prepara(c.id);if(!pinned)showCard(c)});m.on('mouseout',()=>{if(!pinned)hideSoon()});
   m.on('click',e=>{L.DomEvent.stopPropagation(e);pinned=true;showCard(c);card.classList.add('fixo')});/* um clique fixa as informações; dois entram */
   m.on('dblclick',e=>{L.DomEvent.stop(e);enter(c)})}
 /* disponibilidade: mesmos números de exemplo do Condomínio 3D (troca quando vier a lista real) */
@@ -834,14 +838,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCard()});
 /* entrar: aproxima e abre o 3D */
 let going=false;
 function enter(c,url){if(going||!(url||c.url))return;going=true;hideCard();
-  /* põe o mapa no mesmo enquadramento do primeiro quadro do vídeo de entrada (entrada/*.mp4, 1584x720) e troca de página */
-  const el=MK[c.id]?.getElement()?.firstChild,z=12.25+Math.log2(Math.max(innerWidth/1584,innerHeight/720)),p=map.latLngToContainerPoint([-5.095,-42.80]);
+  const el=MK[c.id]?.getElement()?.firstChild;
   if(el){el.classList.add('hi');el.querySelector('.dot').animate([{boxShadow:`0 0 0 0 ${c.cor}`},{boxShadow:`0 0 0 34px ${c.cor}00`}],{duration:450})}
-  map.setMinZoom(9);map.setMaxBounds(null);map.options.zoomSnap=0;
-  if(Math.abs(map.getZoom()-z)>.01||Math.hypot(p.x-innerWidth/2,p.y-innerHeight/2)>2)map.flyTo([-5.095,-42.80],z,{duration:.4});
-  setTimeout(()=>{const u=url||c.url;location.href=u+(u.includes('?')?'&':'?')+'de=mapa'},480)}
+  ENTRADA_MAPA.abre(c.id,url||c.url)}
 /* voltando de um condomínio: começa perto dele e afasta */
-if(from){map.setMaxZoom(18);map.setView(from.ll,17,{animate:false});setTimeout(()=>{map.flyTo([-5.095,-42.80],12.25,{duration:2.2});map.once('moveend',()=>map.setMaxZoom(16))},350)}
+if(from){map.setMaxZoom(18);map.setView(from.ll,17,{animate:false});setTimeout(()=>{map.flyTo([-5.095,-42.80],ZI,{duration:2.2});map.once('moveend',()=>map.setMaxZoom(16))},350)}
+/* no programa do computador os vídeos já ficam prontos na memória */
+if(location.port==='8765')setTimeout(async()=>{for(const c of CONDOS)await ENTRADA_MAPA.prepara(c.id)},1200);
 addEventListener('pageshow',e=>{if(e.persisted){going=false;map.setMaxZoom(16)}});
 </script>
 <div id="i3dZ" style="position:fixed;top:0;left:50%;transform:translateX(-50%);width:360px;height:14px;z-index:99998;display:none"></div>

@@ -1141,6 +1141,7 @@ const lastM=new Array(16).fill(0),v3=new THREE.Vector3();let t0=performance.now(
 function loop(t){if(ENTRADA.espera){requestAnimationFrame(loop);return}if(goal){const q=Math.min(1,(t-goal.t0)/(goal.dur||1600)),e=q<.5?4*q*q*q:1-(-2*q+2)**3/2,f=goal.f;let da=goal.az-f.az;da=Math.atan2(Math.sin(da),Math.cos(da));
     O.tx=f.tx+(goal.tx-f.tx)*e;O.ty=f.ty+(goal.ty-f.ty)*e;O.tz=f.tz+(goal.tz-f.tz)*e;O.az=f.az+da*e;O.el=f.el+(goal.el-f.el)*e;O.d=f.d*Math.pow(goal.d/f.d,e);if(q>=1)goal=null}
   cam.position.set(O.tx+Math.sin(O.az)*Math.cos(O.el)*O.d,O.ty+Math.sin(O.el)*O.d,O.tz+Math.cos(O.az)*Math.cos(O.el)*O.d);cam.lookAt(O.tx,O.ty,O.tz);
+  /* o plano próximo acompanha a distância: de longe, rua, telhado e grama não tremem disputando a frente */{const nr=Math.max(1,O.d*.08);if(nr!==cam.near){cam.near=nr;cam.updateProjectionMatrix()}}
   {const sk=S.getObjectByName('sky');if(sk)sk.position.set(cam.position.x,0,cam.position.z);FOG.near=Math.max(900,O.d*1.2);FOG.far=Math.max(3200,O.d*4)}
   cam.updateMatrixWorld();const ce=cam.matrixWorld.elements;let ch=needR;for(let i=0;i<16;i++)if(Math.abs(ce[i]-lastM[i])>1e-6){ch=true;lastM[i]=ce[i]}
   if(ch){needR=false;X.vivo();R.render(S,cam);X.placePOIs();

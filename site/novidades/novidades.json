@@ -1,8 +1,8 @@
 {
-  "versao": "1.1",
-  "data": "23/12/2026",
+  "versao": "1.2",
+  "data": "25/12/2026",
   "novidades": [
-    {"condominio": "Todos os condomínios", "titulo": "Entrada em Full HD", "texto": "A gravação ficou mais nítida e agora cobre todo o carregamento, no lugar da tela verde.", "clipe": "entrada"},
-    {"condominio": "Todos os condomínios", "titulo": "Um clique ou dois cliques", "texto": "Um clique fixa as informações do condomínio. Dois cliques entram no 3D.", "clipe": "clique"}
+    {"condominio": "Todos os condomínios", "titulo": "Entrada na hora", "texto": "Deu dois cliques, a animação já começa, sem zoom e sem espera antes.", "clipe": "imediata"},
+    {"condominio": "Todos os condomínios", "titulo": "Descida sem tremer", "texto": "Ruas, casas e nomes não vibram mais enquanto a câmera desce.", "clipe": "lisa"}
   ]
 }
