@@ -1,8 +1,7 @@
 {
-  "versao": "1.2",
-  "data": "25/12/2026",
+  "versao": "1.3",
+  "data": "26/12/2026",
   "novidades": [
-    {"condominio": "Todos os condomínios", "titulo": "Entrada na hora", "texto": "Deu dois cliques, a animação já começa, sem zoom e sem espera antes.", "clipe": "imediata"},
-    {"condominio": "Todos os condomínios", "titulo": "Descida sem tremer", "texto": "Ruas, casas e nomes não vibram mais enquanto a câmera desce.", "clipe": "lisa"}
+    {"condominio": "Vila Rubi", "titulo": "Torre vizinha com janelas", "texto": "O prédio ao lado da Vila Rubi não é mais um bloco liso. A animação de entrada também mudou.", "clipe": "torre"}
   ]
 }

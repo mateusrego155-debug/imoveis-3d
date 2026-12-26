@@ -371,6 +371,13 @@ const CITY={houses:[],labels:[],ok:false};
     const wa=[];for(const [w,c] of o.water)strip(wa,sh(c),w,0);flat(wa,0x4b8fc4,-9);
     const rk={};for(const [w,r,c] of o.roads)strip(rk[r]=rk[r]||[],sh(c),w,0);for(const r in rk)flat(rk[r],RC[r],-8+r*.1);
     const bd=[];for(const [h,c] of o.bld)prism(bd,sh(c),h);solid(bd,0xe8e1d5);
+    /* torre vizinha (60 m, ao lado do Vila Rubi): só janelas simples, numa peça só */
+    {const VZ=o.bld.find(([h,c])=>h===60&&Math.hypot(c[0],c[1])<130);
+      if(VZ){const v=ring(sh(VZ[1])),cx=v.reduce((a,p)=>a+p.x,0)/4,cz=v.reduce((a,p)=>a+p.y,0)/4,J=[];
+        v.forEach((a,i)=>{const b=v[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/L,uz=(b.y-a.y)/L,s=((a.x+b.x)/2-cx)*uz-((a.y+b.y)/2-cz)*ux>0?.12:-.12,
+            jan=(t0,t1,y0,y1)=>{const x0=a.x+ux*t0+uz*s,z0=a.y+uz*t0-ux*s,x1=a.x+ux*t1+uz*s,z1=a.y+uz*t1-ux*s;J.push(x0,y0,z0,x1,y0,z1,x1,y1,z1,x0,y0,z0,x1,y1,z1,x0,y1,z0)},n=L>30?8:2;
+          for(let y=0;y<60;y+=3)for(let k=0;k<n;k++){const t=(k+.5)*L/n;jan(t-.9,t+.9,y+1,y+2.3)}});
+        solid(J,0x8a979f)}}
     const lmc={};for(const [k,h,cat,c] of o.lm){(lmc[cat]=lmc[cat]||[]);prism(lmc[cat],sh(c),h)}
     for(const k in lmc)solid(lmc[k],new THREE.Color(CAT[k]?CAT[k][1]:'#888').lerp(new THREE.Color(0xffffff),.55).getHex());
     /* casas ilustrativas dentro das quadras reais */
