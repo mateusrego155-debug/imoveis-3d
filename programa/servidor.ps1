@@ -11,23 +11,26 @@ $perfil = Join-Path $env:LOCALAPPDATA 'Imoveis3D\perfil'   # perfil separado: n�
 $perfilNov = Join-Path $env:LOCALAPPDATA 'Imoveis3D\novidades'   # outro só da janela de novidades: com o mesmo perfil, o 3D aberto por ela não ficaria em tela cheia
 $disp   = Join-Path $env:LOCALAPPDATA 'Imoveis3D\disponibilidade-v1.json'   # NOME FIXO: não muda entre versões
 
-# atalho "Abrir projeto" na área de trabalho, com o ícone: confere a cada abertura.
+# atalho "Abrir projeto" na própria pasta do projeto, com o ícone: confere a cada abertura.
 # não existe -> cria; existe mas aponta para outra pasta (mudou de lugar) -> corrige
 $base = Split-Path $PSScriptRoot -Parent; $mesa = [Environment]::GetFolderPath('Desktop')
 try {
-    $sh = New-Object -ComObject WScript.Shell; $lnkP = Join-Path $mesa 'Abrir projeto.lnk'; $alvo = '"' + (Join-Path $PSScriptRoot 'abrir.vbs') + '"'
+    $sh = New-Object -ComObject WScript.Shell; $lnkP = Join-Path $base 'Abrir projeto.lnk'; $novo = -not (Test-Path $lnkP); $alvo = '"' + (Join-Path $PSScriptRoot 'abrir.vbs') + '"'
     $lnk = $sh.CreateShortcut($lnkP)
     if (-not (Test-Path $lnkP) -or $lnk.Arguments -ne $alvo -or $lnk.IconLocation -notlike '*icone-th.ico*') {
         $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $lnk.Arguments = $alvo
         $lnk.WorkingDirectory = $base; $lnk.IconLocation = (Join-Path $PSScriptRoot 'icone-th.ico') + ',0'; $lnk.Description = 'Abrir o Imóveis 3D'
         $lnk.Save()
     }
-    # os antigos saem só depois de o novo existir (o de atualizar fica só na pasta do programa)
+    # os antigos saem só depois de o novo existir (na área de trabalho não fica nenhum)
     if (Test-Path $lnkP) {
-        foreach ($v in @(@('Imóveis 3D.lnk', '*Abrir Imoveis 3D.vbs*'), @('Atualizar projeto.lnk', '*programa\atualizar.vbs*'))) {
+        $velhos = @(@('Imóveis 3D.lnk', '*Abrir Imoveis 3D.vbs*'), @('Atualizar projeto.lnk', '*programa\atualizar.vbs*'))
+        # só na primeira vez: se depois alguém puser um atalho na área de trabalho por conta própria, ele fica
+        if ($novo -and $base -ne $mesa) { $velhos += , @('Abrir projeto.lnk', '*programa\abrir.vbs*') }
+        foreach ($v in $velhos) {
             $velho = Join-Path $mesa $v[0]; if ((Test-Path $velho) -and $sh.CreateShortcut($velho).Arguments -like $v[1]) { Remove-Item $velho }
         }
-        foreach ($v in 'Abrir Imoveis 3D.vbs', 'Atualizar Imoveis 3D.vbs') { $v = Join-Path $base $v; if (Test-Path $v) { Remove-Item $v } }
+        foreach ($v in 'Abrir Imoveis 3D.vbs', 'Atualizar Imoveis 3D.vbs', 'Abrir projeto.bat') { $v = Join-Path $base $v; if (Test-Path $v) { Remove-Item $v } }
     }
 } catch {}
 
